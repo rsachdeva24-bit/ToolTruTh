@@ -275,13 +275,27 @@
     if (!box) return;
     try {
       const rows = (await request(`/gateway/history/${encodeURIComponent(entityId)}`)).readings;
+      const pageSize = 10;
+      let page = 0;
+      function renderPage() {
+      const start = page * pageSize;
       box.innerHTML = `<table><thead><tr><th>Time read</th><th>Available</th><th>Price</th><th>Shopify last changed</th><th>Source</th></tr></thead><tbody>${
-        rows.map((r, i) => {
+        rows.slice(start, start + pageSize).map((r, offset) => {
+          const i = start + offset;
           const older = rows.slice(i + 1).find(x => x.available != null) || {};
           const olderPrice = rows.slice(i + 1).find(x => x.price != null) || {};
           return `<tr><td>${escapeHtml(when(r.time))}</td><td>${withChange(r.available, older.available)}</td><td>${withChange(r.price, olderPrice.price)}</td><td>${escapeHtml(when(r.source_updated_at))}</td><td>${escapeHtml(r.source === "shopify_webhook" ? "Shopify webhook" : r.source)}</td></tr>`;
         }).join("") || `<tr><td colspan="5">No readings yet.</td></tr>`
-      }</tbody></table>`;
+      }</tbody></table>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem">
+        <span class="muted">${rows.length ? start + 1 : 0}–${Math.min(start + pageSize, rows.length)} of ${rows.length} readings</span>
+        <div><button type="button" class="btn" data-history-prev ${page === 0 ? "disabled" : ""}>Previous</button>
+        <button type="button" class="btn" data-history-next ${start + pageSize >= rows.length ? "disabled" : ""}>Next</button></div>
+      </div>`;
+      box.querySelector('[data-history-prev]').onclick = () => { if (page > 0) { page--; renderPage(); } };
+      box.querySelector('[data-history-next]').onclick = () => { if ((page + 1) * pageSize < rows.length) { page++; renderPage(); } };
+      }
+      renderPage();
     } catch (err) { box.innerHTML = `<p class="muted">History unavailable: ${escapeHtml(err.message)}</p>`; }
   }
 
