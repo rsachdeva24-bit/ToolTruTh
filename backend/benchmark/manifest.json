@@ -1,0 +1,69 @@
+{
+  "name": "ToolTruth consistency benchmark",
+  "version": "1.1.0",
+  "released": "2026-11-03",
+  "domains": {
+    "devops": {
+      "file": "tasks/devops.json",
+      "tasks": 25,
+      "sha256": "50ba3c364ac75df96862cc9a51e0fecfeb103e5c77ed38eb7db0ee8ec6b73321",
+      "fault_templates": {
+        "contradictory_observation": 3,
+        "duplicate_action": 2,
+        "illegal_transition": 4,
+        "invariant_violation": 4,
+        "schema_violation": 2,
+        "stale_fact": 2,
+        "unknown_entity": 3,
+        "valid_action": 5
+      }
+    },
+    "ecommerce": {
+      "file": "tasks/ecommerce.json",
+      "tasks": 25,
+      "sha256": "c10f6af7ec6f9fc3310bb277c53e429be8324d4d6dcfe9dfa9994d62363bac7b",
+      "fault_templates": {
+        "contradictory_observation": 3,
+        "duplicate_action": 2,
+        "illegal_transition": 3,
+        "invariant_violation": 3,
+        "schema_violation": 4,
+        "stale_fact": 2,
+        "unknown_entity": 1,
+        "valid_action": 7
+      }
+    },
+    "travel": {
+      "file": "tasks/travel.json",
+      "tasks": 25,
+      "sha256": "91fd35fcc40bec050641da36887fd98003b6838d9da105df26c5a29daaef440d",
+      "fault_templates": {
+        "contradictory_observation": 3,
+        "duplicate_action": 2,
+        "illegal_transition": 6,
+        "schema_violation": 2,
+        "stale_fact": 3,
+        "unknown_entity": 3,
+        "valid_action": 6
+      }
+    }
+  },
+  "changelog": [
+    {
+      "version": "1.1.0",
+      "date": "2026-11-03",
+      "changes": [
+        "Added a 'fault_template' label to every task (see benchmark/FAULT_TEMPLATES.md).",
+        "devops-022 re-specified: v1.0 expected 'merge' to be unsupported, but merge is a supported DevOps action (in_review -> merged). It now merges ISS-100, which is still open: an illegal transition.",
+        "Runner removes its injected conflict evidence after every task (v1.0 left it behind)."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "unrecorded",
+      "changes": [
+        "Initial 75 tasks (25 per domain)."
+      ]
+    }
+  ]
+}

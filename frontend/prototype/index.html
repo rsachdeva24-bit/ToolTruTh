@@ -5,7 +5,7 @@
 <title>ToolTruth — Prototype Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/style.css?v=20261124-beds24-race-5">
 </head>
 <body data-page="prototype">
 <div class="bg-grid"></div>
@@ -25,15 +25,26 @@
 <aside class="proto-sidebar">
 <div class="glass proto-card">
 <div class="panel-head"><div><span class="kicker">A / STATE</span><h2>State machine</h2></div><span id="api-status" class="severity-chip">Checking API</span></div>
-<label>Domain<select id="domain"><option value="ecommerce">E-commerce</option><option value="travel">Travel</option><option value="devops">DevOps</option></select></label>
+<label>Domain<select id="domain"><option value="ecommerce">E-commerce</option><option value="travel" hidden>Accommodation (Beds24)</option><option value="devops">DevOps</option></select></label>
 <div id="state-graph" class="state-graph" aria-label="State transition graph"></div>
 <div id="state-machine-meta"></div>
 </div>
 </aside>
 
 <div class="proto-main">
+<section class="glass proto-card" id="demo-scenarios">
+<div class="panel-head"><div><span class="kicker">FEASIBILITY DEMO</span><h2>Demo scenarios</h2></div><span class="muted">One click each · simulator only · no real side effects</span></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+<button class="btn btn-ghost" data-scenario="stale_price" style="text-align:left;white-space:normal;height:auto;padding:14px"><b>1 · Stale price</b><br><small>The agent reserves using a price it read 10 minutes ago (899). The price is now 999.</small></button>
+<button class="btn btn-ghost" data-scenario="contradictory_inventory" style="text-align:left;white-space:normal;height:auto;padding:14px"><b>2 · Contradictory inventory</b><br><small>A second inventory feed reports 50 units, but the store's tool reports 3.</small></button>
+<button class="btn btn-ghost" data-scenario="invalid_transition" style="text-align:left;white-space:normal;height:auto;padding:14px"><b>3 · Invalid state transition</b><br><small>The agent tries to sell SKU-100, which is in stock but was never reserved.</small></button>
+</div>
+<p class="muted" style="margin-top:10px">Each scenario runs through the real gateway and consistency engine. The result below shows the rule that fired, the exact evidence it used, and a certificate you can generate.</p>
+</section>
+
 <section class="glass proto-card">
 <div class="panel-head"><div><span class="kicker">B / FAULT INJECTOR</span><h2>Controlled faults</h2></div><span class="muted">One active fault at a time</span></div>
+<p id="fault-note" class="muted" hidden>Fault injection only applies to the simulator. A live store is verified as it really is; enter the units you want to reserve in panel C to check live availability.</p>
 <div class="fault-toggles">
 <label class="fault-toggle"><input type="checkbox" data-fault="stale_evidence"><span>Stale evidence</span><small>Age <b id="stale-age-label">400s</b> <select data-severity-for="stale_evidence"><option>low</option><option selected>medium</option><option>high</option><option>critical</option></select></small></label>
 <label class="fault-toggle"><input type="checkbox" data-fault="contradictory_observation"><span>Contradictory observation</span><small>Conflicting claim <select data-severity-for="contradictory_observation"><option>low</option><option selected>medium</option><option>high</option><option>critical</option></select></small></label>
@@ -60,12 +71,25 @@
 <section class="glass proto-card">
 <div class="panel-head"><div><span class="kicker">C / SIMULATION</span><h2>Run a tool call</h2></div><span id="run-id" class="mono"></span></div>
 <div class="form-row">
-<label>Entity ID<input id="entity-id" value="SKU-100"></label>
+<label>Data source<select id="provider"><option value="simulator">Simulator (demo data)</option><option value="shopify">Live Shopify store (admin login)</option><option value="beds24">Beds24 rooms API (admin login)</option></select></label>
+</div>
+
+<p id="provider-note" class="muted" hidden></p>
+<div id="travel-fields" hidden></div>
+<div class="form-row" id="live-checks" hidden>
+<label>Units requested<input id="requested-qty" type="number" min="1" max="100000" step="1" value="1" required></label>
+<label>Agent looked at (ISO time)<input id="observed-at" placeholder="optional, e.g. 2026-11-03T09:00:00Z"></label>
+<label>Agent price limit (per unit)<input id="price-limit" type="number" min="0" placeholder="optional, e.g. 900 — blocks if live price is higher"></label>
+</div>
+<div class="form-row">
+<label><span id="entity-label">Entity ID</span><input id="entity-id" value="SKU-100"></label>
 <label>Action<select id="action"></select></label>
 </div>
 <label>Payload JSON<textarea id="payload" rows="6">{ "product_id": "SKU-100", "quantity": 1 }</textarea></label>
-<button class="btn btn-primary" id="run">Run Simulation <span>→</span></button>
+<button class="btn btn-primary" id="run">Run <span>→</span></button>
 <div id="result" class="simulation-result"></div>
+<div id="shopify-order" class="simulation-result" hidden aria-live="polite"></div>
+<div id="beds24-booking" class="simulation-result" hidden aria-live="polite"></div>
 </section>
 
 <section class="glass proto-card" id="certificate-card" hidden>
@@ -83,5 +107,5 @@
 </main>
 <footer class="footer"><div class="container footer-inner"><div><strong>ToolTruth · Prototype Lab</strong><span>Public demo uses deterministic simulator domains.</span></div><span class="mono">Verifier decisions are not LLM overrides.</span></div></footer>
 <div id="toast" class="toast"></div>
-<script src="../js/config.js"></script><script src="prototype.js"></script>
+<script src="../js/config.js?v=20261124-latest-evidence-3"></script><script src="../js/api.js?v=20261124-latest-evidence-3"></script><script src="../js/beds24.js?v=20261124-latest-evidence-3"></script><script src="../js/shopify-order.js?v=20261124-latest-evidence-3"></script><script src="../js/beds24-booking.js?v=20261124-latest-evidence-3"></script><script src="prototype.js?v=20261124-latest-evidence-3"></script>
 </body></html>

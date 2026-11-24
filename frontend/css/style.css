@@ -919,8 +919,13 @@ code {
 }
 
 @media(max-width:900px) {
-    .site-nav nav {
+    .site-nav:has(.nav-toggle) nav {
         display: none
+    }
+
+    .site-nav:not(:has(.nav-toggle)),
+    .site-nav:not(:has(.nav-toggle)) nav {
+        flex-wrap: wrap;
     }
 
     .nav-toggle {
@@ -1138,3 +1143,18 @@ code {
   .milestone-number { left:-52px; margin-bottom:-40px; }
   .milestone-content { margin-left:0; padding-top:22px; }
 }
+
+/* Keep the hidden attribute authoritative over layout classes like .form-row. */
+[hidden] { display: none !important; }
+
+/* Room inventory controls shared by the prototype and evidence pages. */
+.travel-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:14px; margin:16px 0; }
+.travel-grid label { min-width:0; }
+.travel-grid input, .travel-grid select { width:100%; min-width:0; box-sizing:border-box; }
+.travel-mode { color:var(--accent); font-weight:600; }
+.travel-offers { margin-top:16px; }
+.travel-offers .table-wrap { max-height:420px; overflow:auto; }
+.travel-offers td { vertical-align:top; overflow-wrap:anywhere; }
+
+/* Keep room controls inside their grid columns on narrow screens. */
+.proto-main, .proto-card, #travel-fields { min-width:0; }

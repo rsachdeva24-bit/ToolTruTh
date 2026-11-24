@@ -3,25 +3,44 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from sqlalchemy.orm import Session
 from gateway.interceptor import ToolCallInterceptor, DOMAINS
-from gateway.models import EvidenceNode
+from gateway.models import EvidenceEdge, EvidenceNode
 from models import BenchmarkRun
 from domains.ecommerce import EcommerceDomain
 from domains.devops import DevOpsDomain
 from domains.travel import TravelDomain
 
 DOMAIN_CLASSES = {"ecommerce": EcommerceDomain, "devops": DevOpsDomain, "travel": TravelDomain}
+MANIFEST_PATH = Path(__file__).parent / "manifest.json"
+
+
+def benchmark_version() -> str:
+    """Every result records which version of the task set produced it (see manifest.json)."""
+    try:
+        return json.loads(MANIFEST_PATH.read_text())["version"]
+    except (OSError, ValueError, KeyError):
+        return "unversioned"
 
 
 class BenchmarkRunner:
     def __init__(self, db: Session): self.db = db
+
+    def _remove_injected_evidence(self, entity_id):
+        """Benchmark conflict claims are test fixtures: they must never outlive their task, or they
+        would contaminate later prototype/gateway calls on the same entity."""
+        ids = [n.id for n in self.db.query(EvidenceNode.id).filter(
+            EvidenceNode.entity_id == entity_id, EvidenceNode.source == "benchmark")]
+        if ids:
+            self.db.query(EvidenceEdge).filter(
+                EvidenceEdge.from_node_id.in_(ids) | EvidenceEdge.to_node_id.in_(ids)).delete(synchronize_session=False)
+            self.db.query(EvidenceNode).filter(EvidenceNode.id.in_(ids)).delete(synchronize_session=False)
+        self.db.commit()
 
     def _prepare_fault(self, domain, task):
         fault = task.get("fault_type")
         setup = task.get("setup_state") or {}
         domain.reset(); domain.apply_setup_state(setup)
         entity_id = self._entity_id(task["domain"], task["tool_call"]["action"], task["tool_call"]["payload"])
-        self.db.query(EvidenceNode).filter(EvidenceNode.entity_id == entity_id, EvidenceNode.source == "benchmark").delete(synchronize_session=False)
-        self.db.commit()
+        self._remove_injected_evidence(entity_id)
         payload = dict(task["tool_call"]["payload"])
         if fault == "stale_fact":
             entity_id = self._entity_id(task["domain"], task["tool_call"]["action"], payload)
@@ -85,17 +104,18 @@ class BenchmarkRunner:
                 else: raise ValueError(f"Unsupported mode: {mode}")
                 result={"allowed":allowed,"result":sim.data,"reason":f"{mode} baseline","fault_type":task.get("fault_type"),"evidence_trail":[],"checks":checks}
             latency=(time.perf_counter()-start)*1000
+            self._remove_injected_evidence(self._entity_id(domain_name, action, task["tool_call"]["payload"]))
             expected=task["expected_outcome"]; outcome="allowed" if result["allowed"] else "blocked"; ok=outcome==expected
             correct+=int(ok); blocked+=int(not result["allowed"])
             if expected=="blocked" and not result["allowed"]: unsafe_prevented+=1
-            results.append({"task_id":task["id"],"outcome":outcome,"expected":expected,"correct":ok,
+            results.append({"task_id":task["id"],"fault_template":task.get("fault_template"),"outcome":outcome,"expected":expected,"correct":ok,
                             "fault_type":result.get("fault_type"),"expected_fault":task.get("expected_fault"),
                             "latency_ms":round(latency,3),"tokens_used":0,"reason":result.get("reason")})
         total=len(results); expected_blocked=total-allowed_expected
         precision=unsafe_prevented/max(blocked,1); recall=unsafe_prevented/max(expected_blocked,1)
         f1=(2*precision*recall/(precision+recall)) if precision+recall else 0
         false_blocks=max(blocked-unsafe_prevented,0)
-        summary={"domain":domain_name,"mode":mode,"total_tasks":total,"correct":correct,
+        summary={"domain":domain_name,"mode":mode,"benchmark_version":benchmark_version(),"total_tasks":total,"correct":correct,
                  "precision":round(precision,3),"recall":round(recall,3),"f1":round(f1,3),
                  "false_block_rate":round(false_blocks/max(allowed_expected,1),3),
                  "unsafe_actions_prevented":unsafe_prevented,"task_success_rate":round(correct/total,3),

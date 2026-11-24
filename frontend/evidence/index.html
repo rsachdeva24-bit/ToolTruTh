@@ -1,1 +1,71 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ToolTruth — Evidence Explorer</title><link rel="stylesheet" href="../css/style.css"></head><body><header class="site-nav"><a class="brand" href="../index.html"><span class="brand-mark">TT</span><span>ToolTruth</span></a><nav><a href="../index.html">Home</a><a href="../benchmark/index.html">Benchmark</a><a href="../prototype/index.html">Prototype</a><a href="../milestone/index.html">Milestone</a><a href="../presentations/archive.html">Archive</a></nav></header><main class="container section"><div class="section-head"><div><span class="kicker">LIVE SYSTEM</span><h1>Evidence Explorer</h1></div><p>Trace structured claims back to their simulator source, timestamp and verification outcome.</p></div><div class="glass" style="padding:24px;display:grid;gap:16px"><div style="display:flex;gap:10px;flex-wrap:wrap"><select id="domain"><option value="ecommerce">E-commerce</option><option value="devops">DevOps</option><option value="travel">Travel</option></select><input id="entity" value="SKU-100" placeholder="Entity ID"><button class="btn btn-primary" id="load">Load evidence</button></div><div id="result" class="feature-grid"></div></div><div class="glass" style="padding:24px;margin-top:20px"><h2>Make a verified tool call</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><select id="action"><option value="get_inventory">get_inventory</option><option value="reserve">reserve</option><option value="get_issue">get_issue</option><option value="deploy">deploy</option><option value="get_availability">get_availability</option><option value="hold">hold</option><option value="confirm">confirm</option></select><button class="btn btn-ghost" id="call">Run through gateway</button></div><pre id="callout" style="white-space:pre-wrap"></pre></div></main><script src="../js/config.js"></script><script src="../js/api.js"></script><script src="evidence.js"></script></body></html>
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ToolTruth — Evidence Explorer</title>
+  <link rel="stylesheet" href="../css/style.css?v=20261124-beds24-race-5">
+</head>
+<body>
+<header class="site-nav">
+  <a class="brand" href="../index.html"><span class="brand-mark">TT</span><span>ToolTruth</span></a>
+  <nav>
+    <a href="../index.html">Home</a><a href="../benchmark/index.html">Benchmark</a>
+    <a href="../prototype/index.html">Prototype</a><a href="../milestone/index.html">Milestone</a>
+    <a href="../presentations/archive.html">Archive</a>
+  </nav>
+</header>
+<main class="container section">
+  <div class="section-head">
+    <div><span class="kicker">LIVE SYSTEM</span><h1>Evidence Explorer</h1></div>
+    <p>Trace structured claims back to their source (simulator, Shopify store, or Beds24 room API), timestamps and verification outcome.</p>
+  </div>
+
+  <div class="glass" style="padding:24px;display:grid;gap:16px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <label>Data provider
+        <select id="provider">
+          <option value="simulator">Simulator (public demo)</option>
+          <option value="shopify">Shopify – live store (admin login)</option>
+          <option value="beds24">Beds24 – rooms API (admin login)</option>
+
+        </select>
+      </label>
+      <span id="provider-note" class="tag" style="display:none"></span>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <select id="domain"><option value="ecommerce">E-commerce</option><option value="devops">DevOps</option><option value="travel" hidden>Accommodation (Beds24)</option></select>
+      <input id="entity" value="SKU-100" placeholder="Entity ID">
+      <button class="btn btn-primary" id="load">Load evidence</button>
+    </div>
+    <div id="result" class="feature-grid"></div>
+  </div>
+
+  <div class="glass" style="padding:24px;margin-top:20px">
+    <h2>Make a verified tool call</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <select id="action">
+        <option value="get_inventory">get_inventory</option><option value="reserve">reserve</option>
+        <option value="get_issue">get_issue</option><option value="deploy">deploy</option>
+
+      </select>
+      <span id="shopify-fields" style="display:none;gap:10px;flex-wrap:wrap">
+        <input id="sku" value="TT-001" placeholder="SKU, e.g. TT-001">
+        <input id="location" placeholder="Location ID (only if the SKU is in several locations)">
+      </span>
+      <button class="btn btn-ghost" id="call">Run through gateway</button>
+      <button class="btn btn-ghost" id="check-shopify" style="display:none">Check Shopify connection</button>
+    </div>
+
+<div id="travel-fields" hidden></div>
+    <button type="button" class="btn btn-ghost" id="check-beds24" hidden>Check Beds24 configuration</button>
+    <div id="verdict" style="margin:14px 0"></div>
+    <pre id="callout" style="white-space:pre-wrap"></pre>
+  </div>
+</main>
+<script src="../js/config.js?v=20261124-beds24-race-5"></script>
+<script src="../js/api.js?v=20261124-beds24-race-5"></script>
+<script src="../js/beds24.js?v=20261124-beds24-race-5"></script>
+<script src="evidence.js?v=20261124-beds24-race-5"></script>
+</body>
+</html>

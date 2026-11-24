@@ -66,6 +66,9 @@ class TravelDomain(Domain):
         if action == "confirm":
             if not booking:
                 return ToolResult(False, action, bid, {"error": "booking_not_found"}, timestamp=ts)
+            if not booking.data.get("hold_expires_at"):
+                # An omitted update (no hold expiry recorded) must be rejected, not crash the simulator.
+                return ToolResult(False, action, bid, {"error": "missing_hold_expiry", "status": booking.state}, timestamp=ts)
             exp = datetime.fromisoformat(booking.data["hold_expires_at"])
             if exp.tzinfo is None: exp = exp.replace(tzinfo=timezone.utc)
             if datetime.now(timezone.utc) > exp:

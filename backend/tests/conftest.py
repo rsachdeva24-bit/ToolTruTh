@@ -36,13 +36,13 @@ def isolated_local_storage(tmp_path, monkeypatch):
 def clean_db():
     """Reset all tables to empty before every test."""
     from database import SessionLocal, init_db
-    from models import Admin, UploadLog, Version, BenchmarkRun
-    from gateway.models import EventLog, EvidenceNode, EvidenceEdge
+    from models import Admin, UploadLog, Version, BenchmarkRun, TravelFlight
+    from gateway.models import EventLog, EvidenceNode, EvidenceEdge, ShopifyWebhookEvent, AgentObservation, AgentIntent, RoomClaim, ProviderWrite, ProviderWriteLock
 
     init_db()
     db = SessionLocal()
     try:
-        for model in (EvidenceEdge, EvidenceNode, EventLog, BenchmarkRun, Version, UploadLog, Admin):
+        for model in (ProviderWriteLock, ProviderWrite, RoomClaim, TravelFlight, AgentIntent, AgentObservation, ShopifyWebhookEvent, EvidenceEdge, EvidenceNode, EventLog, BenchmarkRun, Version, UploadLog, Admin):
             db.query(model).delete()
         db.commit()
     finally:

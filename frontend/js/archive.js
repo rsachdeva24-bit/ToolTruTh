@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     if (!TOOLTRUTH_CONFIG.DEMO_MODE) {
       const remote = await ToolTruthAPI.versions();
-      if (Array.isArray(remote) && remote.length) versions = remote;
+      if (Array.isArray(remote)) versions = remote;
     }
   } catch (e) {
     console.warn("API unavailable — showing static versions:", e.message);

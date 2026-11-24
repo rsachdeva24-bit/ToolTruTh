@@ -1,4 +1,5 @@
 import io
+import logging
 import os
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ from auth import current_admin
 from storage import upload_fileobj, make_key, delete_file
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
+logger = logging.getLogger(__name__)
 MAX = int(os.getenv("MAX_FILE_SIZE_MB", "25")) * 1024 * 1024
 
 ALLOWED_CONTENT_TYPES = {
@@ -87,7 +89,7 @@ async def upload(file: UploadFile = File(...), _=Depends(current_admin), db: Ses
     if not _is_allowed(filename, content_type):
         raise HTTPException(400, "Unsupported file type")
 
-    data = await file.read()
+    data = await file.read(MAX + 1)
     if len(data) > MAX:
         raise HTTPException(413, f"File too large. Maximum size is {MAX // (1024 * 1024)} MB")
 
@@ -104,10 +106,7 @@ async def upload(file: UploadFile = File(...), _=Depends(current_admin), db: Ses
         if _is_presentation(filename):
             try:
                 preview_data = _convert_presentation_to_pdf(data, filename)
-            except RuntimeError as exc:
-                # Conversion failed after the original file was already stored;
-                # clean it up so it doesn't become an orphaned, unreferenced file.
-                delete_file(key)
+            except (RuntimeError, subprocess.TimeoutExpired, OSError) as exc:
                 raise HTTPException(503, str(exc)) from exc
 
             preview_key = f"{Path(key).with_suffix('')}-preview.pdf"
@@ -117,9 +116,17 @@ async def upload(file: UploadFile = File(...), _=Depends(current_admin), db: Ses
             preview_key = key
             preview_content_type = "application/pdf"
 
-    except HTTPException:
-        raise
     except Exception as exc:
+        # Both storage and conversion can fail after writing a partial file.
+        # Try every key independently so a cleanup failure cannot hide the
+        # original error or prevent the other file from being removed.
+        for stored_key in {key, preview_key} - {None}:
+            try:
+                delete_file(stored_key)
+            except Exception:
+                logger.exception("Failed to clean up upload %s", stored_key)
+        if isinstance(exc, HTTPException):
+            raise
         raise HTTPException(502, f"File storage failed: {exc}") from exc
 
     row = UploadLog(

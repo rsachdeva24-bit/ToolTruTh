@@ -298,6 +298,56 @@ def test_file_serve_path_traversal_blocked(client):
     assert r.status_code in (404, 400)
 
 
+def test_local_preview_with_s3_bucket_configured(client, monkeypatch):
+    import storage
+    monkeypatch.setenv("S3_BUCKET", "configured-but-overridden")
+    monkeypatch.setattr(storage, "LOCAL_MODE", True)
+    storage.upload_fileobj(io.BytesIO(b"%PDF-local-preview"), "preview.pdf", "application/pdf")
+    response = client.get("/files/serve/preview.pdf")
+    assert response.status_code == 200
+    assert response.content == b"%PDF-local-preview"
+
+
+def test_local_preview_disabled_in_s3_mode(client, monkeypatch):
+    import storage
+    monkeypatch.setattr(storage, "LOCAL_MODE", False)
+    monkeypatch.delenv("S3_BUCKET", raising=False)
+    assert client.get("/files/serve/preview.pdf").status_code == 404
+
+
+def test_local_file_url_escapes_reserved_characters(monkeypatch):
+    import storage
+    monkeypatch.setattr(storage, "LOCAL_MODE", True)
+    assert storage.presigned_url("deliverables/id/report #1?.pdf").endswith(
+        "/files/serve/deliverables/id/report%20%231%3F.pdf")
+
+
+@pytest.mark.parametrize("failure", ["timeout", "preview_storage"])
+def test_upload_removes_files_after_preview_failure(client, auth_headers, monkeypatch, failure):
+    import subprocess
+    import storage
+    import routers.uploads as uploads
+
+    def convert(data, filename):
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired("libreoffice", 120)
+        return b"%PDF-preview"
+
+    save = uploads.upload_fileobj
+
+    def save_then_fail(fileobj, key, content_type):
+        save(fileobj, key, content_type)
+        if key.endswith("-preview.pdf"):
+            raise RuntimeError("Preview storage failed")
+
+    monkeypatch.setattr(uploads, "_convert_presentation_to_pdf", convert)
+    monkeypatch.setattr(uploads, "upload_fileobj", save_then_fail)
+    response = client.post("/uploads", headers=auth_headers, files={"file": (
+        "deck.pptx", b"presentation", "application/vnd.openxmlformats-officedocument.presentationml.presentation")})
+    assert response.status_code == (503 if failure == "timeout" else 502)
+    assert not [p for p in storage.LOCAL_ROOT.rglob("*") if p.is_file()]
+
+
 # -------------------------------------------------------------- gateway ---
 
 def test_gateway_call_public_but_domain_restricted(client):

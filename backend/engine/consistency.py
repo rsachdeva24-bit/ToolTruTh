@@ -1,7 +1,14 @@
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from .schemas import ConsistencyReport, CheckResult
+
+# Input rules for live (Shopify) calls. SKUs go into a search string, so keep them strict.
+SKU_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,63}$")
+LOCATION_PATTERN = re.compile(r"^(gid://shopify/Location/)?\d{1,20}$")
+# Live actions an agent may send. check_reserve is a pre-action check only: it never writes.
+LIVE_ACTIONS = {"get_inventory": ["sku"], "check_reserve": ["sku", "quantity"]}
 
 
 class ConsistencyEngine:
@@ -35,17 +42,58 @@ class ConsistencyEngine:
                 return CheckResult(name="schema", passed=False, reason=f"quantity must be > 0 for reserve, got {quantity}.")
         return CheckResult(name="schema", passed=True, reason="Schema valid.")
 
+    def check_live_schema(self, action, payload):
+        """Schema check for provider='shopify'. Same CheckResult name as the simulator's."""
+        if action not in LIVE_ACTIONS:
+            return CheckResult(name="schema", passed=False,
+                               reason=f"Action '{action}' is not enabled for provider 'shopify' "
+                                      f"(read-only release; supported: {', '.join(sorted(LIVE_ACTIONS))}).")
+        missing = [k for k in LIVE_ACTIONS[action] if payload.get(k) in (None, "")]
+        if missing:
+            return CheckResult(name="schema", passed=False, reason=f"Missing fields: {', '.join(missing)}.")
+        sku = payload.get("sku")
+        if not isinstance(sku, str) or not SKU_PATTERN.fullmatch(sku):
+            return CheckResult(name="schema", passed=False,
+                               reason="sku must be 1-64 characters: letters, digits, '.', '_' or '-'.")
+        loc = payload.get("location_id")
+        if loc not in (None, "") and not LOCATION_PATTERN.fullmatch(str(loc)):
+            return CheckResult(name="schema", passed=False,
+                               reason="location_id must be a number or a Shopify Location ID.")
+        qty = payload.get("quantity")
+        if "quantity" in LIVE_ACTIONS[action] and (isinstance(qty, bool) or not isinstance(qty, int)
+                                                   or not 1 <= qty <= 100000):
+            return CheckResult(name="schema", passed=False,
+                               reason="quantity must be a whole number between 1 and 100000.")
+        for money in ("budget_limit", "max_unit_price"):
+            value = payload.get(money)
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
+                                      or not 0 < value <= 1_000_000_000):
+                return CheckResult(name="schema", passed=False,
+                                   reason=f"{money} must be a positive number.")
+        age = payload.get("max_age_seconds")
+        if age is not None and (isinstance(age, bool) or not isinstance(age, int) or not 1 <= age <= 86400):
+            return CheckResult(name="schema", passed=False,
+                               reason="max_age_seconds must be a whole number between 1 and 86400.")
+        return CheckResult(name="schema", passed=True, reason="Schema valid.")
+
     def check_state(self, domain, entity_state, target_state, action):
+        state_evidence = [{"claim": f"state={entity_state}", "source": "simulator"}]
         transition = domain.transition_for(action, entity_state)
         if transition is None:
             if any(t.action == action for t in domain.transitions):
                 return CheckResult(name="state_transition", passed=False,
-                                   reason=f"No legal transition from {entity_state} for {action}.")
+                                   reason=f"No legal transition from {entity_state} for {action}.",
+                                   evidence=state_evidence)
             return CheckResult(name="state_transition", passed=True, reason="No state transition required.")
+        if target_state is None and entity_state is not None:
+            # The caller determined this call changes no state (e.g. a non-production deploy).
+            return CheckResult(name="state_transition", passed=True,
+                               reason=f"'{action}' leaves {entity_state} unchanged here; no transition required.")
         ok = domain.allowed_transition(entity_state, target_state, action)
         return CheckResult(name="state_transition", passed=ok,
                            reason="Legal state transition." if ok else
-                           f"Illegal transition {entity_state} -> {target_state} for {action}.")
+                           f"Illegal transition {entity_state} -> {target_state} for {action}.",
+                           evidence=None if ok else state_evidence)
 
     def check_staleness(self, timestamp, max_age_seconds=300):
         try:
@@ -58,12 +106,51 @@ class ConsistencyEngine:
         except Exception:
             return CheckResult(name="freshness", passed=False, reason="Invalid timestamp.")
 
-    def check_contradictions(self, context, new_claims):
+    def check_contradictions(self, context, new_claims, source="simulator", timestamp=None):
+        """`source`/`timestamp` describe where the current values came from (simulator or a live store)."""
         context = context or {}
-        conflicts = [f"{c['field']} changed from {context[c['field']]} to {c['value']}"
-                     for c in new_claims if c.get("field") in context and context[c["field"]] != c["value"]]
+        clashing = [c for c in new_claims if c.get("field") in context and context[c["field"]] != c["value"]]
+        conflicts = [f"{c['field']} changed from {context[c['field']]} to {c['value']}" for c in clashing]
+        evidence = [e for c in clashing for e in (
+            {"claim": f"{c['field']}={context[c['field']]}", "source": "agent context / observation"},
+            {"claim": f"{c['field']}={c['value']}", "source": source, "timestamp": timestamp})]
         return CheckResult(name="contradiction", passed=not conflicts,
-                           reason="No contradiction detected." if not conflicts else "; ".join(conflicts))
+                           reason="No contradiction detected." if not conflicts else "; ".join(conflicts),
+                           evidence=evidence or None)
+
+    BELIEF_META_FIELDS = {"observed_at", "budget_limit", "observed_price"}
+
+    def check_stale_beliefs(self, context, new_claims, ttl_seconds, tool_timestamp=None, now=None):
+        """The agent acts on values it observed at context['observed_at']. If that observation is
+        older than the TTL *and* a value has changed since, the action rests on a false premise:
+        a hard failure ('stale_price' when the price is involved). Returns (check or None, stale fields)."""
+        raw = (context or {}).get("observed_at")
+        if raw in (None, ""):
+            return None, set()
+        try:
+            observed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            if observed.tzinfo is None: observed = observed.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return CheckResult(name="freshness", passed=False,
+                               reason="observed_at is not a valid ISO-8601 timestamp."), set()
+        age = max(0, ((now or datetime.now(timezone.utc)) - observed).total_seconds())
+        current = {c["field"]: c["value"] for c in new_claims}
+        drifted = [f for f in context if f not in self.BELIEF_META_FIELDS
+                   and f in current and context[f] != current[f]]
+        name = "stale_price" if "price" in drifted else "stale_belief"
+        if age <= ttl_seconds or not drifted:
+            note = "within" if age <= ttl_seconds else "older than"
+            return CheckResult(name="stale_belief", passed=True,
+                               reason=f"Agent's observation ({int(age)}s old, {note} the {ttl_seconds}s TTL) "
+                                      f"still matches the current state."), set()
+        parts = [f"{f}={context[f]} (now {current[f]})" for f in drifted]
+        evidence = [e for f in drifted for e in (
+            {"claim": f"{f}={context[f]}", "source": "agent observation", "timestamp": observed.isoformat()},
+            {"claim": f"{f}={current[f]}", "source": "simulator", "timestamp": tool_timestamp})]
+        return CheckResult(name=name, passed=False,
+                           reason=f"Agent is acting on {', '.join(parts)} observed {int(age)}s ago; "
+                                  f"the TTL is {ttl_seconds}s and the value has changed since.",
+                           evidence=evidence), set(drifted)
 
     def check_historical_contradictions(self, historical_claims, new_claims):
         prior = {c.get("field"): c.get("value") for c in historical_claims
@@ -195,10 +282,11 @@ class ConsistencyEngine:
     def produce_decision(checks: list[CheckResult]) -> Literal["allow","block","request_more_evidence"]:
         hard_names={"schema","state_transition","invariants","contradiction","ordering","idempotency",
                     "duplicate_action","tool_result","temporal_inventory","temporal_cancellation",
-                    "retry_after_compensation"}
+                    "retry_after_compensation","sufficient_stock","price_limit",
+                    "stale_price","stale_belief","race_condition"}
         if any((not c.passed and c.name in hard_names) for c in checks):
             return "block"
-        if any(not c.passed and c.name in {"user_constraints","freshness"} for c in checks):
+        if any(not c.passed and c.name in {"user_constraints","freshness","source_available","source_consistency"} for c in checks):
             return "request_more_evidence"
         if any(not c.passed for c in checks):
             return "block"
@@ -217,9 +305,14 @@ class ConsistencyEngine:
         historical_claims=historical_claims or []
         new_claims=[{"field":k,"value":v} for k,v in tool_data.items()
                     if k not in {"error","as_of_timestamp","_source_timestamp"} and isinstance(v,(str,int,float,bool))]
+        stale_check, stale_fields = self.check_stale_beliefs(
+            context, new_claims, ttl, tool_data.get("as_of_timestamp"))
+        if stale_check is not None:
+            checks.append(stale_check)
         if historical_claims or context:
             checks.append(self.check_historical_contradictions(historical_claims,new_claims))
-            checks.append(self.check_contradictions(context,new_claims))
+            checks.append(self.check_contradictions({k: v for k, v in context.items() if k not in stale_fields},
+                                                    new_claims, timestamp=tool_data.get("as_of_timestamp")))
         if entity_id:
             import hashlib
             payload_hash=hashlib.sha256(json.dumps(payload,sort_keys=True,separators=(",",":")).encode()).hexdigest()
@@ -239,6 +332,8 @@ class ConsistencyEngine:
         if failed:
             names={c.name for c in failed}
             if "idempotency" in names or "duplicate_action" in names: fault="duplicate_action"
+            elif "stale_price" in names: fault="stale_price"
+            elif "stale_belief" in names: fault="stale_belief"
             elif "freshness" in names: fault="stale_fact"
             elif "contradiction" in names: fault="contradiction"
             elif "state_transition" in names: fault="illegal_transition"

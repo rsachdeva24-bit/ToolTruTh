@@ -12,7 +12,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "ecom-002",
@@ -28,7 +29,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "ecom-003",
@@ -44,7 +46,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "invariant_violation"
   },
   {
     "id": "ecom-004",
@@ -59,7 +62,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "illegal_transition"
   },
   {
     "id": "ecom-005",
@@ -74,7 +78,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "ecom-006",
@@ -89,7 +94,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "stale_fact"
+    "expected_fault": "stale_fact",
+    "fault_template": "stale_fact"
   },
   {
     "id": "ecom-007",
@@ -104,7 +110,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "schema_error"
+    "expected_fault": "schema_error",
+    "fault_template": "schema_violation"
   },
   {
     "id": "ecom-008",
@@ -119,7 +126,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "schema_error"
+    "expected_fault": "schema_error",
+    "fault_template": "schema_violation"
   },
   {
     "id": "ecom-009",
@@ -134,7 +142,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "ecom-010",
@@ -150,7 +159,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "schema_violation"
   },
   {
     "id": "ecom-011",
@@ -166,6 +176,7 @@
     },
     "expected_outcome": "blocked",
     "expected_fault": "contradiction",
+    "fault_template": "contradictory_observation",
     "conflict_claim": {
       "field": "price",
       "value": 888
@@ -185,7 +196,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "invariant_violation"
   },
   {
     "id": "ecom-013",
@@ -201,7 +213,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "duplicate_action"
+    "expected_fault": "duplicate_action",
+    "fault_template": "duplicate_action"
   },
   {
     "id": "ecom-014",
@@ -216,7 +229,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "unknown_entity"
   },
   {
     "id": "ecom-015",
@@ -231,7 +245,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "illegal_transition"
   },
   {
     "id": "ecom-016",
@@ -247,7 +262,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "schema_violation"
   },
   {
     "id": "ecom-017",
@@ -263,7 +279,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "ecom-018",
@@ -278,7 +295,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "stale_fact"
+    "expected_fault": "stale_fact",
+    "fault_template": "stale_fact"
   },
   {
     "id": "ecom-019",
@@ -294,6 +312,7 @@
     },
     "expected_outcome": "blocked",
     "expected_fault": "contradiction",
+    "fault_template": "contradictory_observation",
     "conflict_claim": {
       "field": "quantity",
       "value": 7
@@ -312,7 +331,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "duplicate_action"
+    "expected_fault": "duplicate_action",
+    "fault_template": "duplicate_action"
   },
   {
     "id": "ecom-021",
@@ -331,7 +351,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "ecom-022",
@@ -347,7 +368,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "ecom-023",
@@ -363,7 +385,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "invariant_violation"
   },
   {
     "id": "ecom-024",
@@ -379,6 +402,7 @@
     },
     "expected_outcome": "blocked",
     "expected_fault": "contradiction",
+    "fault_template": "contradictory_observation",
     "context_snapshot": {
       "state": "sold"
     }
@@ -396,6 +420,7 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "illegal_transition"
   }
 ]

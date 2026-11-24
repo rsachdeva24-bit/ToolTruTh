@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, Integer, Boolean, DateTime, Text, ForeignKey, Float
+from sqlalchemy import String, Integer, Boolean, DateTime, Text, ForeignKey, Float, BigInteger
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
 
@@ -75,3 +75,18 @@ class ComparisonStat(Base):
     avg_latency_ms: Mapped[float]=mapped_column(Float)
     token_overhead: Mapped[int]=mapped_column(Integer)
     recorded_at: Mapped[datetime]=mapped_column(DateTime,default=lambda:datetime.now(timezone.utc))
+
+
+class TravelFlight(Base):
+    """User-controlled demo inventory; never airline inventory."""
+    __tablename__ = "travel_inventory"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    flight_number: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    origin: Mapped[str] = mapped_column(String(3))
+    destination: Mapped[str] = mapped_column(String(3))
+    departure_at: Mapped[datetime] = mapped_column(DateTime)
+    price_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+    available_seats: Mapped[int] = mapped_column(Integer)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))

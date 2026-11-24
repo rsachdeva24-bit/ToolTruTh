@@ -91,7 +91,7 @@ DATABASE_URL=sqlite:///./tooltruth.db
 JWT_SECRET=local-dev-secret-tooltruth-2026-change-before-production
 JWT_EXPIRE_MINUTES=60
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=admin123
+ADMIN_PASSWORD=CHOOSE_A_STRONG_PASSWORD
 
 # AWS S3 — leave empty to use local disk instead
 S3_BUCKET=
@@ -134,7 +134,7 @@ Local login:
 
 ```text
 Username: admin
-Password: admin123
+Password: CHOOSE_A_STRONG_PASSWORD
 ```
 
 If it says `Admin already exists`, that is fine. To reset the local database completely, stop the backend and remove `backend/tooltruth.db`, then run `python seed_admin.py` again.
@@ -198,7 +198,7 @@ Do not double-click the HTML files. Use the HTTP server.
 ### Admin test
 
 1. Open Admin Login.
-2. Enter `admin` / `admin123`.
+2. Enter `admin` / `CHOOSE_A_STRONG_PASSWORD`.
 3. You should reach the dashboard.
 4. Select a PDF, PPTX, DOCX, ZIP or supported image.
 5. Upload it.

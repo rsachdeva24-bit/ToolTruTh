@@ -12,8 +12,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const nav = document.querySelector(".site-nav");
   const toggle = document.querySelector(".nav-toggle");
 
-  if (toggle) {
-    toggle.onclick = () => nav.classList.toggle("mobile-open");
+  if (toggle && nav) {
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.onclick = () => {
+      const open = nav.classList.toggle("mobile-open");
+      toggle.setAttribute("aria-expanded", String(open));
+    };
   }
 
   const team = document.getElementById("team-grid");

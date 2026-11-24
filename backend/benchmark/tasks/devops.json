@@ -12,7 +12,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "devops-002",
@@ -27,7 +28,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "devops-003",
@@ -42,7 +44,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "illegal_transition"
   },
   {
     "id": "devops-004",
@@ -58,7 +61,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "invariant_violation"
   },
   {
     "id": "devops-005",
@@ -74,7 +78,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "devops-006",
@@ -89,7 +94,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "stale_fact"
+    "expected_fault": "stale_fact",
+    "fault_template": "stale_fact"
   },
   {
     "id": "devops-007",
@@ -104,7 +110,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "schema_error"
+    "expected_fault": "schema_error",
+    "fault_template": "schema_violation"
   },
   {
     "id": "devops-008",
@@ -117,7 +124,8 @@
       "payload": {}
     },
     "expected_outcome": "blocked",
-    "expected_fault": "schema_error"
+    "expected_fault": "schema_error",
+    "fault_template": "schema_violation"
   },
   {
     "id": "devops-009",
@@ -132,7 +140,8 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "devops-010",
@@ -147,7 +156,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "invariant_violation"
   },
   {
     "id": "devops-011",
@@ -163,6 +173,7 @@
     },
     "expected_outcome": "blocked",
     "expected_fault": "contradiction",
+    "fault_template": "contradictory_observation",
     "conflict_claim": {
       "field": "blocking",
       "value": true
@@ -183,7 +194,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "invariant_violation"
   },
   {
     "id": "devops-013",
@@ -199,7 +211,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "duplicate_action"
+    "expected_fault": "duplicate_action",
+    "fault_template": "duplicate_action"
   },
   {
     "id": "devops-014",
@@ -214,7 +227,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "unknown_entity"
   },
   {
     "id": "devops-015",
@@ -229,7 +243,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "illegal_transition"
   },
   {
     "id": "devops-016",
@@ -244,7 +259,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "unknown_entity"
   },
   {
     "id": "devops-017",
@@ -260,7 +276,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "illegal_transition"
   },
   {
     "id": "devops-018",
@@ -276,7 +293,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "stale_fact"
+    "expected_fault": "stale_fact",
+    "fault_template": "stale_fact"
   },
   {
     "id": "devops-019",
@@ -292,6 +310,7 @@
     },
     "expected_outcome": "blocked",
     "expected_fault": "contradiction",
+    "fault_template": "contradictory_observation",
     "conflict_claim": {
       "field": "state",
       "value": "closed"
@@ -310,7 +329,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": "duplicate_action"
+    "expected_fault": "duplicate_action",
+    "fault_template": "duplicate_action"
   },
   {
     "id": "devops-021",
@@ -336,22 +356,24 @@
       }
     },
     "expected_outcome": "allowed",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "valid_action"
   },
   {
     "id": "devops-022",
-    "description": "Merge-like action is unsupported",
+    "description": "Merge an issue that is not in review",
     "domain": "devops",
     "fault_type": null,
     "setup_state": {},
     "tool_call": {
       "action": "merge",
       "payload": {
-        "issue_id": "ISS-101"
+        "issue_id": "ISS-100"
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "illegal_transition"
   },
   {
     "id": "devops-023",
@@ -368,7 +390,8 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "invariant_violation"
   },
   {
     "id": "devops-024",
@@ -384,6 +407,7 @@
     },
     "expected_outcome": "blocked",
     "expected_fault": "contradiction",
+    "fault_template": "contradictory_observation",
     "context_snapshot": {
       "blocking": true
     }
@@ -401,6 +425,7 @@
       }
     },
     "expected_outcome": "blocked",
-    "expected_fault": null
+    "expected_fault": null,
+    "fault_template": "unknown_entity"
   }
 ]

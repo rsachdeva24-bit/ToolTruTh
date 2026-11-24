@@ -11,7 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         const r = await ToolTruthAPI.login(username.value, password.value);
         sessionStorage.setItem(ToolTruthAPI.tokenKey, r.access_token);
-        location.href = "dashboard.html";
+        location.href = 'dashboard.html';
       } catch (x) {
         err.textContent = "Login failed. Check your credentials or API connection.";
       }
@@ -35,6 +35,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let selected = null;
   let uploadId = null;
+  let publishing = false;
 
   function setStatus(message) {
     if (status) status.textContent = message;
@@ -50,10 +51,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function choose(file) {
+    if (publishing) return;
     if (!file) return;
     if (!validateSize(file)) return;
 
     selected = file;
+    uploadId = null;
     if (nameEl) nameEl.textContent = file.name;
     setStatus(`${(file.size / 1024 / 1024).toFixed(2)} MB ready`);
   }
@@ -195,7 +198,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const date = document.getElementById("date");
   if (date) date.value = today;
 
@@ -204,29 +208,34 @@ document.addEventListener("DOMContentLoaded", () => {
   if (form) {
     form.onsubmit = async e => {
       e.preventDefault();
+      if (publishing) return;
 
       if (!selected) {
         toast("Select a file or folder first", "bad");
         return;
       }
 
+      publishing = true;
+      const submit = form.querySelector('[type="submit"]');
+      if (submit) submit.disabled = true;
       try {
         if (progress) progress.style.display = "block";
-        const r = await ToolTruthAPI.upload(selected, p => {
-          if (bar) bar.style.width = p + "%";
-        });
-
-        uploadId = r.id;
+        if (!uploadId) {
+          const r = await ToolTruthAPI.upload(selected, p => {
+            if (bar) bar.style.width = p + "%";
+          });
+          uploadId = r.id;
+        }
         setStatus("Upload complete.");
 
         const pub = await ToolTruthAPI.publish({
           upload_id: uploadId,
-          title: title.value,
-          slug: slug.value,
-          version: version.value,
+          title: document.getElementById("title").value,
+          slug: document.getElementById("slug").value,
+          version: document.getElementById("version").value,
           date: date.value,
-          authors: authors.value,
-          summary: summary.value
+          authors: document.getElementById("authors").value,
+          summary: document.getElementById("summary").value
         });
 
         toast("Published successfully", "good");
@@ -240,6 +249,9 @@ document.addEventListener("DOMContentLoaded", () => {
         uploadId = null;
       } catch (x) {
         toast(x.message || "Publish failed", "bad");
+      } finally {
+        publishing = false;
+        if (submit) submit.disabled = false;
       }
     };
   }

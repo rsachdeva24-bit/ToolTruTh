@@ -1,0 +1,15 @@
+.git
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.db
+**/*.db-*
+**/uploads
+**/.pytest_cache
+**/.DS_Store
+**/node_modules
+**/.aws
+**/.codex
+**/.agents

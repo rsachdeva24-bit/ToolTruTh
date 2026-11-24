@@ -36,7 +36,9 @@ class CertificateBuilder:
             ],
             "rules": [
                 {"name": c.get("name"), "outcome": "passed" if c.get("passed") else "failed",
-                 "reason": c.get("reason")} for c in checks
+                 "reason": c.get("reason"),
+                 # The exact claims a rule was decided on, when the rule reports them.
+                 **({"evidence": c["evidence"]} if c.get("evidence") else {})} for c in checks
             ],
             "state_version_before": summary.get("state_version_before"),
             "state_version_after": summary.get("state_version_after"),

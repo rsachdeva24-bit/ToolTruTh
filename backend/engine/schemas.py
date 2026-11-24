@@ -23,6 +23,8 @@ class CheckResult(BaseModel):
     passed: bool
     reason: str
     category: Optional[str] = None
+    # The specific claims this rule was decided on: [{"claim", "source", "timestamp"?}].
+    evidence: Optional[list[dict]] = None
 
 class ConsistencyReport(BaseModel):
     passed: bool

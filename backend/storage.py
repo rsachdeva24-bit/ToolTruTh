@@ -1,6 +1,7 @@
 import os
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 from dotenv import load_dotenv
 
@@ -20,7 +21,7 @@ def _local_save(fileobj, key: str) -> None:
 
 
 def _local_url(key: str) -> str:
-    return f"{PUBLIC_API_URL}/files/serve/{key}"
+    return f"{PUBLIC_API_URL}/files/serve/{quote(key, safe='/')}"
 
 
 def _s3_client():
