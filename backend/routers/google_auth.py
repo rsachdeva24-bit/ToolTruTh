@@ -41,8 +41,15 @@ def config():
 
 
 @router.get('/start')
-def start():
+def start(request: Request):
     client, _, redirect, _ = settings()
+    canonical = urlsplit(redirect)
+    # The state cookie must be created on the same host as Google's callback.
+    # Never use an untrusted Host header as a redirect destination.
+    if request.url.hostname != canonical.hostname:
+        response = RedirectResponse(f"{canonical.scheme}://{canonical.netloc}/auth/google/start")
+        response.headers['Cache-Control'] = 'no-store'
+        return response
     state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
     payload = {'state': state, 'nonce': nonce, 'verifier': verifier,
                'aud': 'google-login-flow', 'exp': int(time.time()) + 600}

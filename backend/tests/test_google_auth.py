@@ -49,3 +49,9 @@ def test_identity_rejects_nonce_and_unverified_email(monkeypatch):
 def test_google_only_disables_password(client,monkeypatch):
     monkeypatch.setenv('GOOGLE_ONLY_LOGIN','true')
     assert client.post('/auth/login',json={'username':'admin','password':'anything'}).status_code==403
+
+
+def test_start_moves_to_callback_domain_before_setting_cookie(client):
+    r=client.get('https://other.example/auth/google/start',follow_redirects=False)
+    assert r.headers['location']=='https://testserver/auth/google/start'
+    assert 'set-cookie' not in r.headers
