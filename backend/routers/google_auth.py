@@ -78,20 +78,34 @@ def verify_identity(encoded, client, nonce):
 @router.get('/callback')
 def callback(request: Request, code: str = '', state: str = '', db: Session = Depends(get_db)):
     client, secret, redirect, emails = settings()
+    stage = 'state'
     try:
         flow = jwt.decode(request.cookies.get(COOKIE, ''), SECRET, algorithms=['HS256'], audience='google-login-flow')
         if not code or not state or not secrets.compare_digest(state, flow['state']):
             raise ValueError('Invalid login state')
+        stage = 'token_exchange'
         result = httpx.post('https://oauth2.googleapis.com/token', data=dict(
             client_id=client, client_secret=secret, redirect_uri=redirect, code=code,
             grant_type='authorization_code', code_verifier=flow['verifier']), timeout=20)
         result.raise_for_status()
+        stage = 'identity_verification'
         identity = verify_identity(result.json()['id_token'], client, flow['nonce'])
         email = identity.get('email', '').lower()
+        stage = 'email_access'
         if email not in emails:
             raise ValueError('Email not authorized')
     except (JWTError, ValueError, KeyError, httpx.HTTPError):
-        response = HTMLResponse('<h1>Sign-in failed</h1><p>Use your approved Google admin account and start a fresh sign-in.</p><a href="/admin/login.html">Try again</a>', status_code=401)
+        messages = {
+            'state': 'The login cookie is missing, expired, or does not match. Start again on teamtooltruth.cv in the same browser tab.',
+            'token_exchange': 'Google rejected the code exchange. Check the deployed Google Client ID, Client secret, and exact callback URL.',
+            'identity_verification': 'Google identity verification failed. Start a fresh sign-in; if it persists, contact the administrator.',
+            'email_access': 'This Google email is not approved. Choose the email configured in GOOGLE_ADMIN_EMAILS.',
+        }
+        # Fixed diagnostic codes only: never log codes, cookies, tokens or identities.
+        import logging
+        logging.getLogger(__name__).warning('Google admin sign-in failed at %s', stage)
+        response = HTMLResponse('<h1>Sign-in failed</h1><p>' + messages[stage]
+            + '</p><p>Diagnostic: ' + stage + '</p><a href="/auth/google/start">Try again</a>', status_code=401)
     else:
         admin = db.query(Admin).filter(Admin.username == email).first()
         if admin is None:
