@@ -2,6 +2,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const loginForm = document.getElementById("login-form");
 
   if (loginForm) {
+    fetch(`${TOOLTRUTH_CONFIG.API_BASE_URL}/auth/google/config`)
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(config => {
+        if (config.enabled) {
+          loginForm.hidden = true;
+          document.getElementById("google-login").hidden = false;
+          document.getElementById("google-signin").href = `${TOOLTRUTH_CONFIG.API_BASE_URL}/auth/google/start`;
+        }
+      }).catch(() => {});
     loginForm.onsubmit = async e => {
       e.preventDefault();
       const err = document.getElementById("login-error");

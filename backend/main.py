@@ -41,6 +41,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from routers import google_auth
+app.include_router(google_auth.router)
 app.include_router(auth.router)
 app.include_router(uploads.router)
 app.include_router(publish.router)

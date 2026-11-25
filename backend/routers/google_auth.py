@@ -1,0 +1,102 @@
+"""Google OpenID Connect admin sign-in; credentials never reach the browser."""
+import base64
+import hashlib
+import html
+import json
+import os
+import secrets
+import time
+from urllib.parse import urlencode, urlsplit
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from jose import jwt, JWTError
+from sqlalchemy.orm import Session
+from auth import SECRET, create_token, hash_password
+from database import get_db
+from models import Admin
+
+router = APIRouter(prefix='/auth/google', tags=['auth'])
+COOKIE = 'tooltruth_google_flow'
+
+
+def settings():
+    client = os.getenv('GOOGLE_CLIENT_ID', '')
+    secret = os.getenv('GOOGLE_CLIENT_SECRET', '')
+    redirect = os.getenv('GOOGLE_REDIRECT_URI', '')
+    emails = {e.strip().lower() for e in os.getenv('GOOGLE_ADMIN_EMAILS', '').split(',') if e.strip()}
+    if not client or not secret or not emails or urlsplit(redirect).scheme != 'https':
+        raise HTTPException(503, 'Google admin sign-in is not configured.')
+    return client, secret, redirect, emails
+
+
+@router.get('/config')
+def config():
+    try:
+        settings()
+        return {'enabled': True}
+    except HTTPException:
+        return {'enabled': False}
+
+
+@router.get('/start')
+def start():
+    client, _, redirect, _ = settings()
+    state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
+    payload = {'state': state, 'nonce': nonce, 'verifier': verifier,
+               'aud': 'google-login-flow', 'exp': int(time.time()) + 600}
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
+    query = urlencode(dict(client_id=client, redirect_uri=redirect, response_type='code',
+        scope='openid email', state=state, nonce=nonce, code_challenge=challenge,
+        code_challenge_method='S256', prompt='select_account'))
+    response = RedirectResponse('https://accounts.google.com/o/oauth2/v2/auth?' + query)
+    response.set_cookie(COOKIE, jwt.encode(payload, SECRET, algorithm='HS256'),
+        max_age=600, httponly=True, secure=True, samesite='lax', path='/auth/google')
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+def verify_identity(encoded, client, nonce):
+    keys = httpx.get('https://www.googleapis.com/oauth2/v3/certs', timeout=15).json()
+    claims = jwt.decode(encoded, keys, algorithms=['RS256'], audience=client,
+        options={'require_exp': True, 'require_sub': True, 'require_aud': True})
+    if claims.get('iss') not in ('https://accounts.google.com', 'accounts.google.com'):
+        raise ValueError('Invalid issuer')
+    if claims.get('nonce') != nonce or claims.get('email_verified') is not True:
+        raise ValueError('Unverified identity')
+    return claims
+
+
+@router.get('/callback')
+def callback(request: Request, code: str = '', state: str = '', db: Session = Depends(get_db)):
+    client, secret, redirect, emails = settings()
+    try:
+        flow = jwt.decode(request.cookies.get(COOKIE, ''), SECRET, algorithms=['HS256'], audience='google-login-flow')
+        if not code or not state or not secrets.compare_digest(state, flow['state']):
+            raise ValueError('Invalid login state')
+        result = httpx.post('https://oauth2.googleapis.com/token', data=dict(
+            client_id=client, client_secret=secret, redirect_uri=redirect, code=code,
+            grant_type='authorization_code', code_verifier=flow['verifier']), timeout=20)
+        result.raise_for_status()
+        identity = verify_identity(result.json()['id_token'], client, flow['nonce'])
+        email = identity.get('email', '').lower()
+        if email not in emails:
+            raise ValueError('Email not authorized')
+    except (JWTError, ValueError, KeyError, httpx.HTTPError):
+        response = HTMLResponse('<h1>Sign-in failed</h1><p>Use your approved Google admin account and start a fresh sign-in.</p><a href="/admin/login.html">Try again</a>', status_code=401)
+    else:
+        admin = db.query(Admin).filter(Admin.username == email).first()
+        if admin is None:
+            admin = Admin(username=email, password_hash=hash_password(secrets.token_urlsafe(48)))
+            db.add(admin)
+            db.commit()
+        token = json.dumps(create_token(admin.username))
+        nonce = secrets.token_urlsafe(24)
+        response = HTMLResponse('<!doctype html><title>Signing in</title><p>Signing in…</p>'
+            + f'<script nonce="{html.escape(nonce)}">sessionStorage.setItem("tooltruth_admin_token",{token});location.replace("/admin/dashboard.html");</script>')
+        response.headers['Content-Security-Policy'] = f"default-src 'none'; script-src 'nonce-{nonce}'; base-uri 'none'; frame-ancestors 'none'"
+    response.delete_cookie(COOKIE, path='/auth/google', secure=True, httponly=True, samesite='lax')
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    return response
