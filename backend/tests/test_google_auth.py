@@ -55,3 +55,24 @@ def test_start_moves_to_callback_domain_before_setting_cookie(client):
     r=client.get('https://other.example/auth/google/start',follow_redirects=False)
     assert r.headers['location']=='https://testserver/auth/google/start'
     assert 'set-cookie' not in r.headers
+
+
+def test_google_id_token_access_token_binding(monkeypatch):
+    import time
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.hazmat.primitives import serialization
+    from jose import jwt, JWTError
+    key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+    private=key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())
+    public=key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo)
+    claims={'sub':'google-user','aud':'client','iss':'https://accounts.google.com',
+        'exp':int(time.time())+300,'nonce':'nonce','email_verified':True}
+    encoded=jwt.encode(claims,private,algorithm='RS256',access_token='google-access')
+    class Keys:
+        def json(self):return public
+    monkeypatch.setattr(g.httpx,'get',lambda *a,**k:Keys())
+    # Reproduces the previous rejection when access_token was omitted.
+    with pytest.raises(JWTError):g.verify_identity(encoded,'client','nonce')
+    assert g.verify_identity(encoded,'client','nonce','google-access')['sub']=='google-user'
+    with pytest.raises(JWTError):g.verify_identity(encoded,'client','nonce','wrong-access')
+    with pytest.raises(ValueError):g.verify_identity(encoded,'client','wrong-nonce','google-access')

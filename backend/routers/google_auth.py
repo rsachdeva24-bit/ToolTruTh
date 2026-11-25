@@ -64,9 +64,9 @@ def start(request: Request):
     return response
 
 
-def verify_identity(encoded, client, nonce):
+def verify_identity(encoded, client, nonce, access_token=None):
     keys = httpx.get('https://www.googleapis.com/oauth2/v3/certs', timeout=15).json()
-    claims = jwt.decode(encoded, keys, algorithms=['RS256'], audience=client,
+    claims = jwt.decode(encoded, keys, algorithms=['RS256'], audience=client, access_token=access_token,
         options={'require_exp': True, 'require_sub': True, 'require_aud': True})
     if claims.get('iss') not in ('https://accounts.google.com', 'accounts.google.com'):
         raise ValueError('Invalid issuer')
@@ -89,7 +89,8 @@ def callback(request: Request, code: str = '', state: str = '', db: Session = De
             grant_type='authorization_code', code_verifier=flow['verifier']), timeout=20)
         result.raise_for_status()
         stage = 'identity_verification'
-        identity = verify_identity(result.json()['id_token'], client, flow['nonce'])
+        tokens = result.json()
+        identity = verify_identity(tokens['id_token'], client, flow['nonce'], tokens.get('access_token'))
         email = identity.get('email', '').lower()
         stage = 'email_access'
         if email not in emails:
