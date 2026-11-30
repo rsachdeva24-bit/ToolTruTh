@@ -2,32 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ToolTruth — Prototype Lab</title>
+<title>ToolTruth — Verification Demo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../css/style.css?v=20261124-beds24-race-5">
+<link rel="stylesheet" href="../css/style.css?v=20261130-review">
 </head>
 <body data-page="prototype">
 <div class="bg-grid"></div>
 <header class="site-nav">
 <a class="brand" href="../index.html"><span class="brand-mark">TT</span><span>ToolTruth</span></a>
 <button class="nav-toggle" aria-label="Toggle navigation">☰</button>
-<nav><a href="../index.html">Home</a><a href="../evidence/index.html">Evidence</a><a href="../benchmark/index.html">Benchmark</a><a href="index.html">Prototype</a><a href="../milestone/index.html">Milestone</a><a href="../presentations/archive.html">Archive</a></nav>
+<nav><a href="../index.html">Home</a><a href="../evidence/index.html">Evidence</a><a href="../benchmark/index.html">Benchmark</a><a href="index.html">Live demo</a><a href="../milestone/index.html">Milestone</a><a href="../presentations/archive.html">Archive</a></nav>
 </header>
 <main class="container proto-page">
 <section class="page-heading">
-<span class="kicker">LIVE SIMULATION · DETERMINISTIC VERIFIER</span>
-<h1>Prototype <span class="gradient-text">Lab</span></h1>
-<p>Inspect versioned domain state, inject controlled faults, run a verified tool action, and produce an auditable decision certificate.</p>
+<span class="kicker">INTERACTIVE PROJECT DEMO</span>
+<h1>Verify before <span class="gradient-text">you act.</span></h1>
+<p>Choose a data source, check a request, and see the evidence behind the decision. Start with a safe simulator example or connect to live inventory.</p>
 </section>
-
+<section class="glass demo-start" aria-label="Demo setup">
+<div class="form-row">
+<label>Data source<select id="provider"><option value="simulator">Simulator (demo data)</option><option value="shopify">Live Shopify store (admin login)</option><option value="beds24">Beds24 rooms API (admin login)</option></select></label>
+</div>
+<p id="demo-mode-note" class="muted">Simulator mode uses demo data. Live inventory requires admin sign-in.</p>
+<ol class="demo-steps"><li><b>Choose</b> a source</li><li><b>Check</b> your request</li><li><b>Review</b> the decision</li></ol>
+</section>
 <section class="proto-layout">
 <aside class="proto-sidebar">
 <div class="glass proto-card">
 <div class="panel-head"><div><span class="kicker">A / STATE</span><h2>State machine</h2></div><span id="api-status" class="severity-chip">Checking API</span></div>
 <label>Domain<select id="domain"><option value="ecommerce">E-commerce</option><option value="travel" hidden>Accommodation (Beds24)</option><option value="devops">DevOps</option></select></label>
-<div id="state-graph" class="state-graph" aria-label="State transition graph"></div>
-<div id="state-machine-meta"></div>
+<details class="disclosure state-details"><summary>Inspect states and workflow rules</summary><div id="state-graph" class="state-graph" aria-label="State transition graph"></div>
+<div id="state-machine-meta"></div></details>
 </div>
 </aside>
 
@@ -42,7 +48,8 @@
 <p class="muted" style="margin-top:10px">Each scenario runs through the real gateway and consistency engine. The result below shows the rule that fired, the exact evidence it used, and a certificate you can generate.</p>
 </section>
 
-<section class="glass proto-card">
+<section class="glass proto-card" id="fault-panel">
+<details class="disclosure"><summary>Advanced simulator controls <span class="muted">Optional</span></summary>
 <div class="panel-head"><div><span class="kicker">B / FAULT INJECTOR</span><h2>Controlled faults</h2></div><span class="muted">One active fault at a time</span></div>
 <p id="fault-note" class="muted" hidden>Fault injection only applies to the simulator. A live store is verified as it really is; enter the units you want to reserve in panel C to check live availability.</p>
 <div class="fault-toggles">
@@ -62,17 +69,13 @@
 <label>Conflict value<input id="conflict-value" value="0"></label>
 <label>Forced state<input id="forced-state" value=""></label>
 </div>
-<div class="constraint-strip">
-<label><input id="budget-enabled" type="checkbox"> User budget constraint</label>
-<label>Budget limit<input id="budget-limit" type="number" min="0" placeholder="e.g. 500"></label>
-</div>
+
+</details>
 </section>
 
-<section class="glass proto-card">
-<div class="panel-head"><div><span class="kicker">C / SIMULATION</span><h2>Run a tool call</h2></div><span id="run-id" class="mono"></span></div>
-<div class="form-row">
-<label>Data source<select id="provider"><option value="simulator">Simulator (demo data)</option><option value="shopify">Live Shopify store (admin login)</option><option value="beds24">Beds24 rooms API (admin login)</option></select></label>
-</div>
+<section class="glass proto-card" id="request-panel">
+<div class="panel-head"><div><span class="kicker">REQUEST</span><h2>Check a request</h2></div><span id="run-id" class="mono"></span></div>
+
 
 <p id="provider-note" class="muted" hidden></p>
 <div id="travel-fields" hidden></div>
@@ -85,9 +88,13 @@
 <label><span id="entity-label">Entity ID</span><input id="entity-id" value="SKU-100"></label>
 <label>Action<select id="action"></select></label>
 </div>
-<label>Payload JSON<textarea id="payload" rows="6">{ "product_id": "SKU-100", "quantity": 1 }</textarea></label>
+<div class="constraint-strip">
+<label><input id="budget-enabled" type="checkbox"> User budget constraint</label>
+<label>Budget limit<input id="budget-limit" type="number" min="0" placeholder="e.g. 500"></label>
+</div>
+<details class="disclosure payload-details" id="payload-details"><summary>Advanced request payload <span class="muted">JSON</span></summary><label>Payload JSON<textarea id="payload" rows="6">{ "product_id": "SKU-100", "quantity": 1 }</textarea></label></details>
 <button class="btn btn-primary" id="run">Run <span>→</span></button>
-<div id="result" class="simulation-result"></div>
+<div id="result" class="simulation-result" role="status" aria-live="polite" aria-atomic="false"></div>
 <div id="shopify-order" class="simulation-result" hidden aria-live="polite"></div>
 <div id="beds24-booking" class="simulation-result" hidden aria-live="polite"></div>
 </section>
@@ -98,14 +105,15 @@
 <div class="hero-actions"><button class="btn btn-primary" id="generate-cert">Generate Certificate</button><button class="btn btn-ghost" id="download-cert" disabled>Download JSON</button></div>
 </section>
 
-<section class="glass proto-card">
+<section class="glass proto-card" id="metrics-panel">
+<details class="disclosure"><summary>Compare verification approaches</summary>
 <div class="panel-head"><div><span class="kicker">E / COMPARISON</span><h2>Baseline metrics</h2></div><span class="muted">Five deterministic modes</span></div>
-<div class="table-wrap"><table class="comparison-table"><thead><tr><th>Mode</th><th>Precision</th><th>Recall</th><th>False-block</th><th>Unsafe prevented</th><th>Task success</th><th>Latency</th><th>Tokens</th></tr></thead><tbody id="comparison-body"></tbody></table></div>
+<div class="table-wrap"><table class="comparison-table"><thead><tr><th>Mode</th><th>Precision</th><th>Recall</th><th>False-block</th><th>Unsafe prevented</th><th>Task success</th><th>Latency</th><th>Tokens</th></tr></thead><tbody id="comparison-body"></tbody></table></div></details>
 </section>
 </div>
 </section>
 </main>
-<footer class="footer"><div class="container footer-inner"><div><strong>ToolTruth · Prototype Lab</strong><span>Public demo uses deterministic simulator domains.</span></div><span class="mono">Verifier decisions are not LLM overrides.</span></div></footer>
-<div id="toast" class="toast"></div>
-<script src="../js/config.js?v=20261124-latest-evidence-3"></script><script src="../js/api.js?v=20261124-latest-evidence-3"></script><script src="../js/beds24.js?v=20261124-latest-evidence-3"></script><script src="../js/shopify-order.js?v=20261124-latest-evidence-3"></script><script src="../js/beds24-booking.js?v=20261124-latest-evidence-3"></script><script src="prototype.js?v=20261124-latest-evidence-3"></script>
-</body></html>
+<footer class="footer"><div class="container footer-inner"><div><strong>ToolTruth · Verification Demo</strong><span>Public demo uses deterministic simulator domains.</span></div><span class="mono">Verifier decisions are not LLM overrides.</span></div></footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="../js/config.js?v=20261130-review"></script><script src="../js/api.js?v=20261124-latest-evidence-3"></script><script src="../js/beds24.js?v=20261130-review"></script><script src="../js/shopify-order.js?v=20261124-latest-evidence-3"></script><script src="../js/beds24-booking.js?v=20261124-latest-evidence-3"></script><script src="prototype.js?v=20261130-review"></script>
+<script src="../js/ui.js?v=20261130-review"></script></body></html>

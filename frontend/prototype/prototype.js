@@ -136,6 +136,16 @@
     beds24Booking?.invalidate();
     const live = isLive();
     const beds24 = isBeds24();
+    $("demo-scenarios").hidden = live;
+    $("fault-panel").hidden = live;
+    $("metrics-panel").hidden = live;
+    $("payload-details").hidden = live;
+    $("demo-mode-note").textContent = live
+      ? "Live inventory check. An allowed decision does not create an order or booking; use the separate creation button after verification."
+      : "Simulator mode uses demo data. No real orders or bookings are created.";
+    $("result").textContent = "";
+    $("run-id").textContent = "";
+    $("certificate-card").hidden = true;
     shopifyOrder?.setActive(live && !beds24);
     beds24Booking?.setActive(beds24);
     $("live-checks").hidden = !live || beds24;
@@ -204,6 +214,9 @@
     const decision = run.decision || (run.allowed ? "allow" : "block");
     const readOnly = run.provider==='beds24' && run.action==='get_inventory' && decision==='allow';
     const checks = run.checks || [];
+    const nextStep = /authentication|refused access|token|permission|configured/i.test(run.reason || '')
+      ? 'Check the provider connection and permissions in your backend settings, then retry. No order or booking was created.'
+      : run.agent_feedback?.next_step;
     const failedChecks = checks.filter(c => !c.passed);
     const primary = failedChecks.find(c => c.reason === run.reason) || failedChecks[0];
     const ruleClaims = new Set((primary?.evidence || []).map(e => e.claim));
@@ -225,16 +238,16 @@
         ${run.provider === "shopify" && run.result?.quantities ? `
         <div><b>Live price</b><span>${escapeHtml(run.result.price ?? "—")}</span></div>
         <div><b>Live stock</b><span>${escapeHtml(run.result.quantities.available)} available at ${escapeHtml(run.result.location_name)} (${escapeHtml(run.result.product_title || run.result.sku)})</span></div>
-        <div><b>Shopify last changed</b><span>${escapeHtml(run.source_updated_at || "—")}</span></div>
-        <div><b>Retrieved by ToolTruth</b><span>${escapeHtml(run.fetched_at || "—")}</span></div>` : ""}
-        ${run.agent_feedback ? `<div><b>Next step for the agent</b><span>${escapeHtml(run.agent_feedback.next_step)}</span></div>` : ""}
+        <div><b>Shopify last changed</b><span>${escapeHtml(when(run.source_updated_at))}</span></div>
+        <div><b>Retrieved by ToolTruth</b><span>${escapeHtml(when(run.fetched_at))}</span></div>` : ""}
+        ${nextStep ? `<div class="result-next"><b>Next step</b><span>${escapeHtml(nextStep)}</span></div>` : ""}
         ${(run.changes_since_last_observation || []).length ? `<div><b>Changed since last look</b><span>${
           run.changes_since_last_observation.map(c => `${escapeHtml(c.field)} ${escapeHtml(c.from)} → ${escapeHtml(c.to)}`).join(", ")}</span></div>` : ""}
       </div>
-      ${run.provider === "shopify" && run.entity_id ? `<h3>Live history <small class="muted">every reading of ${escapeHtml(run.entity_id)}, newest first</small></h3><div id="live-history" class="table-wrap"><p class="muted">Loading…</p></div>` : ""}
-      <h3>Rules evaluated</h3>
+      ${run.provider === "shopify" && run.entity_id ? `<details class="disclosure"><summary>Inventory history <span class="muted">Latest readings first</span></summary><div id="live-history"><p class="muted">Loading…</p></div></details>` : ""}
+      <details class="disclosure" ${failedChecks.length ? "open" : ""}><summary>Rules evaluated <span class="muted">${checks.filter(c => c.passed).length} of ${checks.length} passed</span></summary>
       <div class="check-list proto-checks">${checks.map(c => `<div class="${c.passed ? "check-pass":"check-fail"}"><b>${c.passed ? "PASS":"FAIL"} · ${escapeHtml(c.name)}</b><span>${escapeHtml(c.reason)}</span></div>`).join("")}</div>
-      <h3>Evidence used</h3>
+      </details><details class="disclosure"><summary>Evidence used <span class="muted">Inspect supporting facts</span></summary>
       <div class="table-wrap"><table><thead><tr><th>Node</th><th>Claim</th><th>Source</th><th>Confidence</th><th>Freshness</th></tr></thead><tbody>${
         (run.evidence_nodes || run.evidence_trail || []).map(n => {
           const age = n.timestamp ? Math.max(0, Math.floor((Date.now()-Date.parse(n.timestamp))/1000)) : null;
@@ -242,7 +255,7 @@
           const used = ruleClaims.has(n.claim);
           return `<tr${used ? ' style="outline:2px solid #ef6c00;outline-offset:-2px"' : ""}><td>${escapeHtml(n.id)}</td><td>${used ? `<b>${escapeHtml(n.claim)}</b> <small>← used by ${escapeHtml(primary.name)}</small>` : escapeHtml(n.claim)}</td><td>${escapeHtml(n.source)}</td><td>${escapeHtml(n.confidence)}</td><td>${fresh} · ${age ?? "—"}s</td></tr>`;
         }).join("") || `<tr><td colspan="5">No evidence nodes recorded.</td></tr>`
-      }</tbody></table></div>`;
+      }</tbody></table></div></details>`;
     // Certificates are built from stored prototype runs, which live reads don't create.
     $("certificate-card").hidden = !run.run_id;
     $("generate-cert").disabled = false;
@@ -275,25 +288,25 @@
     if (!box) return;
     try {
       const rows = (await request(`/gateway/history/${encodeURIComponent(entityId)}`)).readings;
-      const pageSize = 10;
+      const pageSize = 5;
       let page = 0;
       function renderPage() {
-      const start = page * pageSize;
-      box.innerHTML = `<table><thead><tr><th>Time read</th><th>Available</th><th>Price</th><th>Shopify last changed</th><th>Source</th></tr></thead><tbody>${
-        rows.slice(start, start + pageSize).map((r, offset) => {
-          const i = start + offset;
-          const older = rows.slice(i + 1).find(x => x.available != null) || {};
-          const olderPrice = rows.slice(i + 1).find(x => x.price != null) || {};
-          return `<tr><td>${escapeHtml(when(r.time))}</td><td>${withChange(r.available, older.available)}</td><td>${withChange(r.price, olderPrice.price)}</td><td>${escapeHtml(when(r.source_updated_at))}</td><td>${escapeHtml(r.source === "shopify_webhook" ? "Shopify webhook" : r.source)}</td></tr>`;
-        }).join("") || `<tr><td colspan="5">No readings yet.</td></tr>`
-      }</tbody></table>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem">
-        <span class="muted">${rows.length ? start + 1 : 0}–${Math.min(start + pageSize, rows.length)} of ${rows.length} readings</span>
-        <div><button type="button" class="btn" data-history-prev ${page === 0 ? "disabled" : ""}>Previous</button>
-        <button type="button" class="btn" data-history-next ${start + pageSize >= rows.length ? "disabled" : ""}>Next</button></div>
-      </div>`;
-      box.querySelector('[data-history-prev]').onclick = () => { if (page > 0) { page--; renderPage(); } };
-      box.querySelector('[data-history-next]').onclick = () => { if ((page + 1) * pageSize < rows.length) { page++; renderPage(); } };
+        const start = page * pageSize;
+        box.innerHTML = `<div class="table-wrap history-scroll"><table><thead><tr><th>Time read</th><th>Available</th><th>Price</th><th>Shopify last changed</th><th>Source</th></tr></thead><tbody>${
+          rows.slice(start, start + pageSize).map((r, offset) => {
+            const i = start + offset;
+            const older = rows.slice(i + 1).find(x => x.available != null) || {};
+            const olderPrice = rows.slice(i + 1).find(x => x.price != null) || {};
+            return `<tr><td>${escapeHtml(when(r.time))}</td><td>${withChange(r.available, older.available)}</td><td>${withChange(r.price, olderPrice.price)}</td><td>${escapeHtml(when(r.source_updated_at))}</td><td>${escapeHtml(r.source === "shopify_webhook" ? "Shopify webhook" : r.source)}</td></tr>`;
+          }).join("") || `<tr><td colspan="5">No readings yet.</td></tr>`
+        }</tbody></table></div>
+        <div class="history-pagination">
+          <span class="muted">${rows.length ? start + 1 : 0}–${Math.min(start + pageSize, rows.length)} of ${rows.length} readings</span>
+          <div><button type="button" class="btn" data-history-prev ${page === 0 ? "disabled" : ""}>Previous</button>
+          <button type="button" class="btn" data-history-next ${start + pageSize >= rows.length ? "disabled" : ""}>Next</button></div>
+        </div>`;
+        box.querySelector('[data-history-prev]').onclick = () => { if (page > 0) { page--; renderPage(); } };
+        box.querySelector('[data-history-next]').onclick = () => { if ((page + 1) * pageSize < rows.length) { page++; renderPage(); } };
       }
       renderPage();
     } catch (err) { box.innerHTML = `<p class="muted">History unavailable: ${escapeHtml(err.message)}</p>`; }
@@ -528,6 +541,5 @@
     }));
     // Browsers restore the last <select> value on reload without firing "change".
     loadDomain().then(() => { if (isLive()) applyProvider(); });
-    document.querySelector(".nav-toggle")?.addEventListener("click",()=>document.querySelector(".site-nav").classList.toggle("mobile-open"));
   });
 })();

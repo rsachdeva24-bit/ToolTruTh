@@ -1,12 +1,12 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>ToolTruth — Evidence Explorer</title>
-  <link rel="stylesheet" href="../css/style.css?v=20261124-beds24-race-5">
+  <link rel="stylesheet" href="../css/style.css?v=20261130-review">
 </head>
-<body>
+<body data-page="evidence">
 <header class="site-nav">
   <a class="brand" href="../index.html"><span class="brand-mark">TT</span><span>ToolTruth</span></a>
   <nav>
@@ -34,8 +34,8 @@
       <span id="provider-note" class="tag" style="display:none"></span>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <select id="domain"><option value="ecommerce">E-commerce</option><option value="devops">DevOps</option><option value="travel" hidden>Accommodation (Beds24)</option></select>
-      <input id="entity" value="SKU-100" placeholder="Entity ID">
+      <select id="domain" aria-label="Verification domain"><option value="ecommerce">E-commerce</option><option value="devops">DevOps</option><option value="travel" hidden>Accommodation (Beds24)</option></select>
+      <input aria-label="Entity ID" id="entity" value="SKU-100" placeholder="Entity ID">
       <button class="btn btn-primary" id="load">Load evidence</button>
     </div>
     <div id="result" class="feature-grid"></div>
@@ -44,14 +44,14 @@
   <div class="glass" style="padding:24px;margin-top:20px">
     <h2>Make a verified tool call</h2>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <select id="action">
+      <select id="action" aria-label="Tool action">
         <option value="get_inventory">get_inventory</option><option value="reserve">reserve</option>
         <option value="get_issue">get_issue</option><option value="deploy">deploy</option>
 
       </select>
       <span id="shopify-fields" style="display:none;gap:10px;flex-wrap:wrap">
-        <input id="sku" value="TT-001" placeholder="SKU, e.g. TT-001">
-        <input id="location" placeholder="Location ID (only if the SKU is in several locations)">
+        <input aria-label="Shopify SKU" id="sku" value="TT-001" placeholder="SKU, e.g. TT-001">
+        <input aria-label="Shopify location ID (optional)" id="location" placeholder="Location ID (only if the SKU is in several locations)">
       </span>
       <button class="btn btn-ghost" id="call">Run through gateway</button>
       <button class="btn btn-ghost" id="check-shopify" style="display:none">Check Shopify connection</button>
@@ -59,13 +59,13 @@
 
 <div id="travel-fields" hidden></div>
     <button type="button" class="btn btn-ghost" id="check-beds24" hidden>Check Beds24 configuration</button>
-    <div id="verdict" style="margin:14px 0"></div>
-    <pre id="callout" style="white-space:pre-wrap"></pre>
+    <div role="status" aria-live="polite" id="verdict" style="margin:14px 0"></div>
+    <details class="disclosure"><summary>Raw gateway response <span class="muted">JSON</span></summary><pre id="callout" style="white-space:pre-wrap"></pre></details>
   </div>
 </main>
-<script src="../js/config.js?v=20261124-beds24-race-5"></script>
+<script src="../js/config.js?v=20261130-review"></script>
 <script src="../js/api.js?v=20261124-beds24-race-5"></script>
-<script src="../js/beds24.js?v=20261124-beds24-race-5"></script>
+<script src="../js/beds24.js?v=20261130-review"></script>
 <script src="evidence.js?v=20261124-beds24-race-5"></script>
-</body>
+<script src="../js/ui.js?v=20261130-review"></script></body>
 </html>

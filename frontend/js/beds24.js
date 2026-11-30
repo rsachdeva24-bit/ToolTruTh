@@ -1,6 +1,12 @@
 // Shared Beds24 room inventory controls. API credentials never enter the browser.
 window.ToolTruthBeds24 = function(host, onPlanChange = () => {}) {
   const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const expiryLabel = value => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? 'unknown time' : date.toLocaleString([], {
+      month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', timeZoneName:'short'
+    });
+  };
   const day = new Date();day.setUTCDate(day.getUTCDate()+7);
   const after = new Date(day);after.setUTCDate(after.getUTCDate()+1);
   host.innerHTML = `<p class="travel-mode" role="status">Beds24 · checking configuration…</p>
@@ -66,9 +72,9 @@ window.ToolTruthBeds24 = function(host, onPlanChange = () => {}) {
       Beds24 quote: <strong>${current.total_per_room!==null?esc(current.total_per_room)+' '+esc(current.currency)+' per room for '+esc(current.nights)+' night(s)':'No bookable offer for these dates and guests'}</strong></p>
       ${result.total_amount!==null && result.total_amount!==undefined?`<p>Total for requested rooms: <strong>${esc(result.total_amount)} ${esc(current.currency)}</strong></p>`:''}
       ${result.race_info?`<p>After other agents’ pending claims: <strong>${esc(result.race_info.remaining_after_other_claims)} rooms remain</strong> for this plan.</p>`:''}
-      ${result.pending_claim?`<p>Your ToolTruth pending claim: ${esc(result.pending_claim.quantity)} rooms, expires ${esc(result.pending_claim.expires_at)}. No Beds24 reservation was made.</p>`:''}
+      ${result.pending_claim?`<p>Your ToolTruth pending claim: ${esc(result.pending_claim.quantity)} rooms, expires ${esc(expiryLabel(result.pending_claim.expires_at))}. No Beds24 reservation was made.</p>`:''}
       ${seen?`<p>Agent previously saw ${esc(seen.total_per_room??'no quote')} ${esc(seen.currency)} per room/stay and ${esc(seen.available_rooms)} rooms.</p>`:''}
-      <div class="table-wrap"><table><thead><tr><th>Night</th><th>Daily Price 1</th><th>Available rooms</th></tr></thead><tbody>${current.calendar.map(d=>`<tr><td>${esc(d.date)}</td><td>${esc(d.nightly_price??'Not set')} ${esc(current.currency)}</td><td>${esc(d.available_rooms)}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="table-wrap"><table><thead><tr><th>Night</th><th>Nightly rate</th><th>Available rooms</th></tr></thead><tbody>${current.calendar.map(d=>`<tr><td>${esc(d.date)}</td><td>${esc(d.nightly_price??'Not set')} ${esc(current.currency)}</td><td>${esc(d.available_rooms)}</td></tr>`).join('')}</tbody></table></div>`;
   }
   const demoKey='race-'+(globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2));
   const sessions=[demoKey+'-a',demoKey+'-b'];
@@ -95,7 +101,7 @@ window.ToolTruthBeds24 = function(host, onPlanChange = () => {}) {
       if(reads.some(r=>r.decision!=='allow'||!r.result?.inventory))throw Error('Both agents need a verified inventory read. '+reads.map(r=>r.reason).join(' '));
       demoOutput.textContent='Both agents have read inventory. Submitting competing booking checks…';
       const responses=await Promise.all(sessions.map((_,i)=>demoCall('check_booking',{...plan,quantity:quantities[i]},i)));
-      demoOutput.innerHTML=`<h3>Two-agent results</h3><p>Stay: ${esc(plan.arrival)} to ${esc(plan.departure)}. Each row is an independent agent session.</p><div class="table-wrap"><table><thead><tr><th>Agent</th><th>Rooms seen</th><th>Requested</th><th>Decision</th><th>Reason</th></tr></thead><tbody>${responses.map((r,i)=>`<tr><td>${i===0?'A':'B'}</td><td>${esc(reads[i].result.inventory.available_rooms)}</td><td>${esc(quantities[i])}</td><td><strong>${esc(r.decision.replaceAll('_',' ').toUpperCase())}</strong></td><td>${esc(r.reason)}${r.result?.pending_claim?`<br>Claim expires ${esc(r.result.pending_claim.expires_at)}`:''}</td></tr>`).join('')}</tbody></table></div><p>The first request to acquire the claim lock wins; either agent may be first. Beds24 availability has not been changed.</p>`;
+      demoOutput.innerHTML=`<h3>Two-agent results</h3><p>Stay: ${esc(plan.arrival)} to ${esc(plan.departure)}. Each row is an independent agent session.</p><div class="table-wrap"><table><thead><tr><th>Agent</th><th>Rooms seen</th><th>Requested</th><th>Decision</th><th>Reason</th></tr></thead><tbody>${responses.map((r,i)=>`<tr><td>${i===0?'A':'B'}</td><td>${esc(reads[i].result.inventory.available_rooms)}</td><td>${esc(quantities[i])}</td><td><strong>${esc(r.decision.replaceAll('_',' ').toUpperCase())}</strong></td><td>${esc(r.reason)}${r.result?.pending_claim?`<br>Claim expires ${esc(expiryLabel(r.result.pending_claim.expires_at))}`:''}</td></tr>`).join('')}</tbody></table></div><p>The first request to acquire the claim lock wins; either agent may be first. Beds24 availability has not been changed.</p>`;
     }catch(error){demoOutput.textContent=error.message+' Release demo claims when finished.';}
     finally{demoBusy=false;demoRun.disabled=false;demoRelease.disabled=!demoPlan;}
   });

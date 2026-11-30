@@ -1,87 +1,64 @@
 (() => {
-  const phases = [
-    {n:1,title:"Research and System Design",weeks:"Weeks 1–3",status:"complete",
-     desc:"Literature review, system architecture, typed schemas, versioned state machines.",
-     deliverables:["Literature review","System architecture","Typed schemas","Versioned state machines"]},
-    {n:2,title:"Gateway and Evidence Store",weeks:"Weeks 4–6",status:"in_progress",
-     desc:"ToolTruth gateway, persistent evidence store, state versions, timestamps, provenance.",
-     deliverables:["ToolTruth gateway","Persistent evidence store","State versions","Timestamps","Provenance"]},
-    {n:3,title:"Domain Simulators and Fault Injection",weeks:"Weeks 7–9",status:"planned",
-     desc:"E-commerce/Travel/DevOps simulators, fault injection, stale data, duplicates.",
-     deliverables:["E-commerce simulator","Travel simulator","DevOps simulator","Fault injection","Stale data and duplicates"]},
-    {n:4,title:"Temporal Verification Engine",weeks:"Weeks 10–12",status:"planned",
-     desc:"Freshness, conflicts, ordering, retries, race conditions, idempotency, partial failures.",
-     deliverables:["Freshness checks","Conflict detection","Ordering verification","Retry handling","Race conditions","Idempotency","Partial failure compensation"]},
-    {n:5,title:"SDK, API and Web Interface",weeks:"Weeks 13–15",status:"planned",
-     desc:"Reusable SDK/API, hosted interface, evidence trails, decision certificates.",
-     deliverables:["Reusable SDK/API","Hosted interface","Evidence trails","Decision certificates"]},
-    {n:6,title:"Benchmark and Comparative Evaluation",weeks:"Weeks 13–16",status:"planned",
-     desc:"75 benchmark tasks, five-way comparison, evaluation metrics.",
-     deliverables:["75 benchmark tasks","Five-way comparison","Evaluation metrics"]},
-    {n:7,title:"Final Validation and Deployment",weeks:"Weeks 16–17",status:"planned",
-     desc:"Performance evaluation, deployment, documentation, final validation.",
-     deliverables:["Performance evaluation","Deployment","Documentation","Final validation"]}
-  ];
-
-  const schedule = [
-    ["m1","M1 · Research and System Design","2026-08-10","2026-08-30",100,""],
-    ["m1a","Literature review","2026-08-10","2026-08-16",100,"m1"],
-    ["m1b","State machine design","2026-08-17","2026-08-23",100,"m1a"],
-    ["m1c","Schema design","2026-08-24","2026-08-30",100,"m1b"],
-    ["m2","M2 · Gateway and Evidence Store","2026-08-31","2026-09-20",60,"m1"],
-    ["m2a","Gateway interceptor","2026-08-31","2026-09-06",100,"m1c"],
-    ["m2b","Evidence store DB","2026-09-07","2026-09-13",70,"m2a"],
-    ["m2c","Provenance tracking","2026-09-14","2026-09-20",0,"m2b"],
-    ["m3","M3 · Domain Simulators and Fault Injection","2026-09-21","2026-10-11",0,"m2"],
-    ["m3a","E-commerce simulator","2026-09-21","2026-09-27",0,"m2"],
-    ["m3b","Travel simulator","2026-09-28","2026-10-04",0,"m3a"],
-    ["m3c","DevOps simulator","2026-09-28","2026-10-04",0,"m3a"],
-    ["m3d","Fault injector","2026-10-05","2026-10-11",0,"m3b,m3c"],
-    ["m4","M4 · Temporal Verification Engine","2026-10-12","2026-11-01",0,"m3"],
-    ["m4a","Freshness checks","2026-10-12","2026-10-18",0,"m3d"],
-    ["m4b","Conflict detection","2026-10-12","2026-10-18",0,"m3d"],
-    ["m4c","Ordering verification","2026-10-19","2026-10-25",0,"m4a,m4b"],
-    ["m4d","Compensation logic","2026-10-26","2026-11-01",0,"m4c"],
-    ["m5","M5 · SDK, API and Web Interface","2026-11-02","2026-11-22",0,"m4"],
-    ["m5a","SDK package","2026-11-02","2026-11-08",0,"m4d"],
-    ["m5b","REST API","2026-11-09","2026-11-15",0,"m5a"],
-    ["m5c","Web UI for certificates","2026-11-16","2026-11-22",0,"m5b"],
-    ["m6","M6 · Benchmark and Comparative Evaluation","2026-11-02","2026-11-29",0,"m4"],
-    ["m6a","Task classification","2026-11-02","2026-11-08",0,"m4d"],
-    ["m6b","Baseline runners","2026-11-09","2026-11-15",0,"m6a"],
-    ["m6c","Report generation","2026-11-16","2026-11-29",0,"m6b"],
-    ["m7","M7 · Final Validation and Deployment","2026-11-30","2026-12-13",0,"m5,m6"],
-    ["m7a","Integration tests","2026-11-30","2026-12-06",0,"m5c,m6c"],
-    ["m7b","Deployment","2026-12-07","2026-12-10",0,"m7a"],
-    ["m7c","Documentation","2026-12-07","2026-12-13",0,"m7a"]
-  ];
-
+  const data = window.TOOLTRUTH_MILESTONES;
+  if (!data) return;
+  const phases = data.phases;
+  const progress = p => Math.round(100 * p.items.filter(i => i.complete).length / p.items.length);
+  const statusLabel = value => value === 'complete' ? 'Complete' : 'Final work remaining';
   function renderCards() {
-    document.getElementById("milestones").innerHTML = phases.map(p => `
-      <article class="milestone-card glass" data-status="${p.status}">
-        <div class="milestone-number">${p.n}</div>
-        <div class="milestone-content">
-          <div class="milestone-top"><span class="milestone-week">${p.weeks}</span><span class="milestone-status" data-status="${p.status}">${p.status.replace("_"," ")}</span></div>
-          <h2>${p.title}</h2><p>${p.desc}</p>
-          <ul class="milestone-deliverables">${p.deliverables.map(x=>`<li>${x}</li>`).join("")}</ul>
-        </div>
-      </article>`).join("");
+    const host = document.getElementById('milestones');
+    if (!host) return;
+    const complete = phases.filter(p => p.status === 'complete').length;
+    const total = phases.reduce((n,p) => n + p.items.length,0);
+    const delivered = phases.reduce((n,p) => n + p.items.filter(i => i.complete).length,0);
+    document.getElementById('milestone-summary')?.remove();
+    host.insertAdjacentHTML('beforebegin', `<section class="glass milestone-summary" id="milestone-summary" aria-label="Current project progress">
+      <div><strong>${complete} / ${phases.length}</strong><span>Phases complete</span></div>
+      <div><strong>${delivered} / ${total}</strong><span>Deliverables complete</span></div>
+      <div><strong>${data.updated}</strong><span>Last reviewed</span></div>
+      <p>Progress is based on the listed deliverables, not elapsed time. Final browser/performance validation and presentation rehearsal are still open.</p>
+    </section>`);
+    host.innerHTML = phases.map(p => `<article class="milestone-card glass" data-status="${p.status}">
+      <div class="milestone-number">${p.n}</div><div class="milestone-content">
+        <div class="milestone-top"><span class="milestone-week">${p.weeks} · original plan</span><span class="milestone-status" data-status="${p.status}">${statusLabel(p.status)}</span></div>
+        <h2>${p.title}</h2><p>${p.desc}</p>${p.report ? `<p><a href="${location.pathname.includes('/milestone/') ? '../' : ''}${p.report}">Read the completed evaluation</a></p>` : ''}
+        <progress class="milestone-progress" max="${p.items.length}" value="${p.items.filter(i=>i.complete).length}" aria-label="${p.title} deliverables"></progress>
+        <ul class="milestone-deliverables">${p.items.map(i=>`<li class="${i.complete?'delivered':'remaining'}"><span aria-hidden="true">${i.complete?'✓':'○'}</span> ${i.title}<small>${i.complete?'Complete':'Remaining'}</small></li>`).join('')}</ul>
+      </div></article>`).join('');
   }
-
-  function renderGantt() {
-    const host=document.getElementById("gantt");
-    if (!host || typeof Gantt === "undefined") {
-      host.innerHTML='<p class="muted">Frappe Gantt could not be loaded. Check the network connection and refresh.</p>';
-      return;
+  function renderGantt(view = 'Week') {
+    const host = document.getElementById('gantt');
+    if (!host) return;
+    const dayMs = 86400000;
+    const parse = value => Date.parse(value + 'T00:00:00Z');
+    const start = Math.min(...phases.map(p => parse(p.start)));
+    const end = Math.max(...phases.map(p => parse(p.end))) + dayMs;
+    const totalDays = Math.round((end - start) / dayMs);
+    const step = view === 'Day' ? 1 : view === 'Month' ? 28 : 7;
+    const width = Math.max(620, totalDays * (view === 'Day' ? 26 : view === 'Month' ? 5 : 10));
+    const label = stamp => new Date(stamp).toLocaleDateString('en-GB', {
+      day:'numeric', month:'short', timeZone:'UTC'
+    });
+    const ticks = [];
+    for (let day = 0; day < totalDays; day += step) {
+      ticks.push(`<span class="timeline-tick" style="left:${day/totalDays*100}%;width:${Math.min(step,totalDays-day)/totalDays*100}%">${label(start+day*dayMs)}</span>`);
     }
-    const tasks=schedule.map(([id,name,start,end,progress,dependencies]) => ({
-      id,name,start,end,progress,dependencies:dependencies || undefined
-    }));
-    let chart=new Gantt("#gantt",tasks,{view_mode:"Week",date_format:"YYYY-MM-DD",today_button:true,
-      custom_popup_html:task=>`<div class="gantt-popup"><strong>${task.name}</strong><span>${task.start} → ${task.end}</span><span>${task.progress}% complete</span></div>`});
-    document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("click",()=>{
-      chart.change_view_mode(btn.dataset.view);
-    }));
+    host.innerHTML = `<div class="delivery-gantt" style="--timeline-width:${width}px" role="table" aria-label="Project schedule and delivery progress">
+      <div class="timeline-header" role="row"><div class="timeline-label" role="columnheader">Milestone / progress</div><div class="timeline-dates" role="columnheader">${ticks.join('')}</div></div>
+      ${phases.map(p => {
+        const left = (parse(p.start)-start)/(end-start)*100;
+        const span = (parse(p.end)+dayMs-parse(p.start))/(end-start)*100;
+        const percent = progress(p);
+        return `<div class="timeline-row" role="row"><div class="timeline-label" role="rowheader"><strong>${p.n}. ${p.title}</strong><small>${percent}% · ${statusLabel(p.status)}</small></div>
+          <div class="timeline-track" role="cell" aria-label="${p.title}: ${label(parse(p.start))} to ${label(parse(p.end))}, ${percent}% of deliverables complete">
+            <div class="timeline-bar ${p.status}" style="left:${left}%;width:${span}%" title="${p.title}: ${p.start} to ${p.end}. ${percent}% complete."><span class="timeline-fill" style="width:${percent}%"></span><b>${percent}%</b></div>
+          </div></div>`;
+      }).join('')}
+    </div><p class="muted timeline-caption">Original planned dates: ${label(start)} to ${label(end-dayMs)} 2026. Bars show delivery progress; scroll horizontally to inspect the schedule.</p>`;
+    const buttons = document.querySelectorAll('[data-view]');
+    buttons.forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === view));
+      button.onclick = () => renderGantt(button.dataset.view);
+    });
   }
-  document.addEventListener("DOMContentLoaded", () => { renderCards(); renderGantt(); });
+  document.addEventListener('DOMContentLoaded',()=>{renderCards();renderGantt();});
 })();

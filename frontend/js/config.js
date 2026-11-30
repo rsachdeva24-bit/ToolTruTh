@@ -4,7 +4,7 @@ window.TOOLTRUTH_CONFIG = {
     : "https://tooltruth.duckdns.org",
   DEMO_MODE: false,
   MAX_FILE_SIZE_MB: 25,
-  GITHUB_REPO_URL: "https://github.com/YOUR-USERNAME/YOUR-REPO",
+  GITHUB_REPO_URL: "https://github.com/rsachdeva24-bit/ToolTruTh",
   TEAM: [
     {
       name: "Tejbeer Kaur",
