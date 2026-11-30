@@ -21,7 +21,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
         </div>
         <h3>${escapeHtml(m.name)}</h3>
-        <p>${escapeHtml(m.role)}</p>
       </article>
     `).join("");
   }
