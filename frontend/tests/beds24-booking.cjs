@@ -16,6 +16,17 @@ function storageMock(){var map={};return {getItem:k=>map[k]||null,setItem:(k,v)=
 var valid={provider:'beds24',action:'check_booking',decision:'allow',checks:[{name:'sufficient_rooms',passed:true},{name:'race_condition',passed:true}]};
 var plan={room_id:762761,arrival:'2026-12-01',departure:'2026-12-02',adults:2,quantity:1,budget_limit:'5000',currency:'INR'};
 async function run(){
+ var blockedHost=hostMock(),blockedCalls=[];
+ var guarded=ToolTruthBeds24Booking(blockedHost,{storage:storageMock(),sessionId:'blocked',call:async b=>blockedCalls.push(b)});
+ guarded.approve(plan,valid);var oldClick=blockedHost.create.click;
+ guarded.approve(plan,{...valid,decision:'block'});await oldClick();
+ assert(blockedCalls.length===0&&!blockedHost.innerHTML.includes('data-booking-create'),'An ALLOW followed by BLOCK revokes even a previously captured creation handler');
+ guarded.approve(plan,valid);oldClick=blockedHost.create.click;
+ guarded.approve(plan,{...valid,decision:'request_more_evidence'});await oldClick();
+ assert(blockedCalls.length===0,'More-evidence results cannot reuse a previous approval');
+ guarded.approve(plan,valid);oldClick=blockedHost.create.click;guarded.setActive(false);await oldClick();
+ assert(blockedCalls.length===0,'Inactive provider cannot submit through a hidden creation handler');
+
  var storage=storageMock(),host=hostMock(),calls=[],resolve;
  var panel=ToolTruthBeds24Booking(host,{storage,sessionId:'tab-A',call:body=>{calls.push(body);return new Promise(r=>resolve=r);}});
  assert(host.hidden,'No booking button appears before verification');

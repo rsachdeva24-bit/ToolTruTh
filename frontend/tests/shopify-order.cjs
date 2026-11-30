@@ -13,6 +13,17 @@ function storageMock(){var map={};return {getItem:k=>map[k]||null,setItem:(k,v)=
 var valid={provider:'shopify',decision:'allow',checks:[{name:'sufficient_stock',passed:true},{name:'freshness',passed:true}]};
 var plan={sku:'TT-001',quantity:2,budget_limit:'3000',max_unit_price:'1500'};
 async function run(){
+ var blockedHost=hostMock(),blockedCalls=[];
+ var guarded=ToolTruthShopifyOrder(blockedHost,{storage:storageMock(),sessionId:'blocked',call:async b=>blockedCalls.push(b)});
+ guarded.approve(plan,valid);var oldClick=blockedHost.create.click;
+ guarded.approve(plan,{...valid,decision:'block'});await oldClick();
+ assert(blockedCalls.length===0&&!blockedHost.innerHTML.includes('data-order-create'),'An ALLOW followed by BLOCK revokes even a previously captured creation handler');
+ guarded.approve(plan,valid);oldClick=blockedHost.create.click;
+ guarded.approve(plan,{...valid,decision:'request_more_evidence'});await oldClick();
+ assert(blockedCalls.length===0,'More-evidence results cannot reuse a previous approval');
+ guarded.approve(plan,valid);oldClick=blockedHost.create.click;guarded.setActive(false);await oldClick();
+ assert(blockedCalls.length===0,'Inactive provider cannot submit through a hidden creation handler');
+
  var storage=storageMock(),host=hostMock(),calls=[],resolve;
  var panel=ToolTruthShopifyOrder(host,{storage,sessionId:'tab-A',call:body=>{calls.push(body);return new Promise(r=>resolve=r);}});
  assert(host.hidden,'No checkout appears before verification');

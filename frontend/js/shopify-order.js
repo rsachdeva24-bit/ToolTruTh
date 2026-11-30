@@ -49,7 +49,7 @@ window.ToolTruthShopifyOrder = function(host, {call, sessionId, storage = sessio
     save();
   }
   async function create() {
-    if (busy || !approved || pending()) return;
+    if (!active || busy || !approved || pending()) return;
     busy = true;
     const requestId = 'site-order-'+(globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
     operation = {request_id: requestId, state: 'processing', session_id: sessionId};

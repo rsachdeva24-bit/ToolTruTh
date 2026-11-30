@@ -212,6 +212,8 @@
 
   function renderResult(run) {
     const decision = run.decision || (run.allowed ? "allow" : "block");
+    if (run.provider === 'shopify' && decision !== 'allow') shopifyOrder?.invalidate();
+    if (run.provider === 'beds24' && decision !== 'allow') beds24Booking?.invalidate();
     const readOnly = run.provider==='beds24' && run.action==='get_inventory' && decision==='allow';
     const checks = run.checks || [];
     const nextStep = /authentication|refused access|token|permission|configured/i.test(run.reason || '')
@@ -417,6 +419,8 @@
   }
 
   async function runBeds24() {
+    // Every new attempt revokes the previous approval, including failed reads.
+    beds24Booking?.invalidate();
     if (!sessionStorage.getItem(TOKEN_KEY)) { toast('Sign in as admin to use Beds24.'); return; }
     const action = $("action").value;
     try {

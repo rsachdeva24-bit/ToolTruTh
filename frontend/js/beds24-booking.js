@@ -52,7 +52,7 @@ window.ToolTruthBeds24Booking = function(host, {call, sessionId, storage = sessi
     save();
   }
   async function create() {
-    if (busy || !approved || pending()) return;
+    if (!active || busy || !approved || pending()) return;
     const guest = {};
     for (const name of ['first_name','last_name','email']) {
       const input = host.querySelector(`[data-booking-field="${name}"]`);

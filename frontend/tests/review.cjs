@@ -7,7 +7,7 @@ var nodes={};
 var $=id=>nodes[id];
 var escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 var when=value=>value||'—';
-var currentCertificate;
+var currentCertificate,shopifyOrder=null,beds24Booking=null;
 function decisionClass(d){return d==='allow'?'allow':d==='block'?'block':'request';}
 eval(source.slice(source.indexOf('  function withChange('),source.indexOf('  function renderCertificate(')));
 eval(source.slice(source.indexOf('  function renderResult('),source.indexOf('  const when =')));
