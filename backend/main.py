@@ -65,4 +65,16 @@ def healthz():
 if os.getenv("SERVE_FRONTEND", "false").lower() == "true":
     from pathlib import Path
     from fastapi.staticfiles import StaticFiles
-    app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent / "frontend", html=True), name="frontend")
+    class FreshFrontendFiles(StaticFiles):
+        async def get_response(self, path, scope):
+            response = await super().get_response(path, scope)
+            if response.headers.get("content-type", "").split(";")[0] in {
+                "text/html", "text/javascript", "application/javascript", "text/css"
+            }:
+                response.headers["Cache-Control"] = "no-store, max-age=0"
+                response.headers["CDN-Cache-Control"] = "no-store"
+                response.headers["Pragma"] = "no-cache"
+                response.headers["Expires"] = "0"
+            return response
+
+    app.mount("/", FreshFrontendFiles(directory=Path(__file__).resolve().parent.parent / "frontend", html=True), name="frontend")

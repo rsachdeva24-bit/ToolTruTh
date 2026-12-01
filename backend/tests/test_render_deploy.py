@@ -37,6 +37,12 @@ def test_render_mount_preserves_api_and_serves_site(monkeypatch):
         assert client.get('/healthz').json()['status']=='ok'
         assert client.post('/auth/login',json={'username':'missing','password':'missing'}).status_code == 401
         assert client.get('/').status_code == 200
+        for path in ('/', '/presentations/archive.html', '/js/archive.js', '/css/style.css'):
+            response = client.get(path)
+            assert response.status_code == 200
+            assert response.headers['cache-control'] == 'no-store, max-age=0'
+            assert response.headers['cdn-cache-control'] == 'no-store'
+        assert 'report-upload-form' in client.get('/presentations/archive.html').text
         assert client.get('/prototype/').status_code == 200
         assert 'ToolTruthShopifyOrder' in client.get('/js/shopify-order.js').text
         assert client.get('/.env').status_code == 404
