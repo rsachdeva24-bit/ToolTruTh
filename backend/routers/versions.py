@@ -99,3 +99,15 @@ def delete_version(version_id: int, db: Session = Depends(get_db), _=Depends(cur
         "message": "Version deleted successfully",
         "version_id": version_id,
     }
+
+
+@router.get("/files/{version_id}/download")
+def download_file(version_id: int, db: Session = Depends(get_db)):
+    from fastapi.responses import RedirectResponse
+    v = db.get(Version, version_id)
+    if not v:
+        raise HTTPException(404, "Version not found")
+    u = db.get(UploadLog, v.upload_id)
+    if not u:
+        raise HTTPException(404, "Uploaded file not found")
+    return RedirectResponse(presigned_url(u.s3_key), status_code=302)

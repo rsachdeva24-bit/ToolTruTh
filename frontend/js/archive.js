@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ? `<a class="btn btn-primary" href="viewer.html?id=${encodeURIComponent(v.id)}">View presentation →</a>`
       : v.page
         ? `<a class="btn btn-primary" href="${encodeURIComponent(v.page)}">Open →</a>`
-        : `<span class="tag">Preview unavailable</span>`;
+        : `<a class="btn btn-primary" href="${TOOLTRUTH_CONFIG.API_BASE_URL}/files/${encodeURIComponent(v.id)}/download">Download report ↓</a>`;
     return `
       <article class="archive-item glass">
         <span class="version">${escapeHtml(v.version || "v?")}</span>
