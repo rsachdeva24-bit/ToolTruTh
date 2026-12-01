@@ -21,3 +21,17 @@ def test_live_certificate_is_stored_private_and_repeatable(api, admin_headers, s
     assert len(cert["sha256_fingerprint"]) == 64
     assert cert["rules"]
     assert api.post("/prototype/certificate", headers=admin_headers, json=body).json() == cert
+
+def test_live_order_transition_gateway_certificate(api, admin_headers, monkeypatch):
+    from gateway import order_transition
+    class Client:
+        def graphql(self, query, variables):
+            assert 'mutation' not in query.lower()
+            return {'order': {'id': variables['id'], 'name': '#1001', 'cancelledAt': '2026-12-01T00:00:00Z', 'displayFulfillmentStatus': 'UNFULFILLED'}}
+    monkeypatch.setattr(order_transition, 'get_client', lambda: Client())
+    body = {'provider':'shopify', 'domain':'ecommerce', 'action':'check_order_transition', 'payload':{'order_id':'123'}}
+    assert api.post('/gateway/call', json=body).status_code == 401
+    out = api.post('/gateway/call', headers=admin_headers, json=body).json()
+    assert out['problem'] == 'invalid_state_transition'
+    cert = api.post('/prototype/certificate', headers=admin_headers, json={'run_id':out['run_id']}).json()
+    assert cert['decision'] == 'block' and cert['evidence']

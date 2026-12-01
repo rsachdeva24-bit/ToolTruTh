@@ -126,7 +126,7 @@ def test_mcp_client_reports_unverified_instead_of_crashing(api, shop):
 def test_mcp_server_exposes_the_two_tools(api, shop, admin_headers):
     server = build_server(GatewayClient(http=api, username="adm", password="pw-12345678", session_id="t"))
     names = {t.name for t in asyncio.run(server.list_tools())}
-    assert names == {"get_stock", "check_reserve", "get_room_inventory", "check_room_booking", "release_room_claim", "demo_room_race", "create_shopify_order", "create_room_booking", "get_creation_status"}
+    assert names == {"check_order_transition", "get_stock", "check_reserve", "get_room_inventory", "check_room_booking", "release_room_claim", "demo_room_race", "create_shopify_order", "create_room_booking", "get_creation_status"}
 
 
 # --------------------------------------------------------------------- budget / price

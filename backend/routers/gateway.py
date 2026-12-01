@@ -88,6 +88,9 @@ def call(body:GatewayCall,db:Session=Depends(get_db),creds:HTTPAuthorizationCred
         require_admin(creds, db)
         if body.domain != "ecommerce":
             raise HTTPException(400, "Provider 'shopify' only supports the ecommerce domain")
+        if body.action == "check_order_transition":
+            from gateway.order_transition import check_order_transition
+            return save_live_decision(db, body, check_order_transition(body.payload))
         if body.action in ('create_order', 'get_write_status'):
             from gateway.execute import execute
             return execute(db, body.provider, body.action, body.payload, body.agent_id, body.session_id)

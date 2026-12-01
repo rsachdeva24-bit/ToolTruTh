@@ -166,6 +166,17 @@ def build_server(gateway: GatewayClient | None = None):
         "race_condition, over_budget) and quote 'why' so they see exactly why ToolTruth stopped it."))
 
     @mcp.tool()
+    def check_order_transition(order_id: str, transition: str = "fulfill") -> dict:
+        """Read the LIVE Shopify order to check an attempted fulfillment transition.
+        Use the numeric order ID from its admin URL or gid://shopify/Order/...,
+        not the displayed order name (#1001). A cancelled/already fulfilled order
+        is blocked with problem=invalid_state_transition. Other orders require
+        further fulfillment eligibility evidence. This tool NEVER changes orders.
+        Show the returned decision, problem and why; never invent a live status.
+        """
+        return gw.call("check_order_transition", {"order_id": order_id, "transition": transition})
+
+    @mcp.tool()
     def get_stock(sku: str, location_id: str | None = None) -> dict:
         """Read the live stock of a product (by SKU, e.g. "TT-001") from the Shopify store, verified by
         ToolTruth. Returns 'now' (live values), 'you_saw' (what you were shown last time in this
