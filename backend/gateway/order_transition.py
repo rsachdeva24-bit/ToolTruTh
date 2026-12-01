@@ -18,6 +18,9 @@ def check_order_transition(payload, client=None):
         result.update(decision=decision, allowed=decision == "allow", problem=problem,
                       reason=reason, why=reason, next_step="Do not fulfill or change the order. Review the live state.")
         result["checks"] = [{"name": check, "passed": False, "reason": reason}]
+        result["agent_feedback"] = {"decision": decision, "problem": problem, "why": reason,
+            "next_step": result["next_step"], "now": result.get("result"),
+            "read_only": True, "changed": False}
         return result
     if transition != "fulfill" or not re.fullmatch(r"(?:gid://shopify/Order/)?[1-9][0-9]*", order_id):
         return finish("block", "invalid_request", "Use a numeric Shopify order ID (or Order GID) and transition='fulfill'. An order name such as #1001 is not its ID.", "schema")

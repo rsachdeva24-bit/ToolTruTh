@@ -12,6 +12,8 @@ def test_cancelled_order_blocks_with_live_evidence():
     out = check_order_transition({'order_id':'123'}, c)
     assert out['decision'] == 'block'
     assert out['problem'] == 'invalid_state_transition'
+    assert out['agent_feedback']['decision'] == 'block'
+    assert out['agent_feedback']['now']['name'] == '#1001'
     assert out['evidence_trail'] and out['changed'] is False
     assert c.calls == [{'id':'gid://shopify/Order/123'}]
 
