@@ -45,6 +45,9 @@ class CertificateBuilder:
             "verifier_version": cls.verifier_version,
             "schema_version": cls.schema_version,
         }
+        if summary.get("provider") in ("shopify", "beds24"):
+            payload["provider"] = summary["provider"]
+            payload["scope"] = "Decision-time live API check; does not certify a booking or order was created."
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
         payload["sha256_fingerprint"] = hashlib.sha256(canonical.encode()).hexdigest()
         return payload

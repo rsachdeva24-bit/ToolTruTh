@@ -25,6 +25,28 @@ def require_admin(creds:HTTPAuthorizationCredentials|None,db:Session):
     """Live providers expose a real business system, so they are never public."""
     if creds is None: raise HTTPException(401,"Admin login required for live providers")
     return current_admin(creds,db)
+def save_live_decision(db, body, result):
+    from datetime import datetime, timezone
+    import uuid
+    from models import PrototypeRun
+    run_id = uuid.uuid4().hex
+    now = datetime.now(timezone.utc)
+    entity = result.get("entity_id") or "unknown"
+    nodes = result.get("evidence_trail", [])
+    if not nodes and entity != "unknown":
+        rows = db.query(EvidenceNode).filter_by(entity_id=entity, provider=body.provider).order_by(EvidenceNode.id.desc()).limit(50).all()
+        if rows:
+            latest = rows[0].fetched_at or rows[0].timestamp
+            nodes = [{"id": n.id, "claim": n.claim, "source": n.source, "confidence": n.confidence, "timestamp": n.timestamp.isoformat()} for n in reversed(rows) if (n.fetched_at or n.timestamp) == latest]
+    summary = {**result, "run_id": run_id, "domain": body.domain, "action": body.action,
+               "provider": body.provider, "decision_timestamp": now.isoformat(), "evidence_nodes": nodes}
+    db.add(PrototypeRun(run_id=run_id, domain=body.domain, action=body.action, entity_id=entity,
+        agent_id=body.agent_id, decision=result.get("decision", "request_more_evidence"),
+        blocked_reason=result.get("reason") if result.get("decision") != "allow" else None,
+        summary_json=json.dumps(summary, sort_keys=True), created_at=now))
+    db.commit()
+    return summary
+
 @router.post("/call")
 def call(body:GatewayCall,db:Session=Depends(get_db),creds:HTTPAuthorizationCredentials|None=Depends(optional_bearer)):
     # /gateway/call and /gateway/evidence are intentionally public — they back the
@@ -60,8 +82,8 @@ def call(body:GatewayCall,db:Session=Depends(get_db),creds:HTTPAuthorizationCred
         if body.action in ('create_booking', 'get_write_status'):
             from gateway.execute import execute
             return execute(db, body.provider, body.action, body.payload, body.agent_id, body.session_id)
-        return Beds24Handler(db).call(body.action, body.payload, body.agent_id,
-                                      body.context_snapshot, body.session_id)
+        return save_live_decision(db, body, Beds24Handler(db).call(body.action, body.payload, body.agent_id,
+                                      body.context_snapshot, body.session_id))
     if body.provider == "shopify":
         require_admin(creds, db)
         if body.domain != "ecommerce":
@@ -69,8 +91,8 @@ def call(body:GatewayCall,db:Session=Depends(get_db),creds:HTTPAuthorizationCred
         if body.action in ('create_order', 'get_write_status'):
             from gateway.execute import execute
             return execute(db, body.provider, body.action, body.payload, body.agent_id, body.session_id)
-        return LiveShopifyHandler(db).call(body.action, body.payload, body.agent_id, body.context_snapshot,
-                                          body.session_id)
+        return save_live_decision(db, body, LiveShopifyHandler(db).call(body.action, body.payload, body.agent_id, body.context_snapshot,
+                                          body.session_id))
     try: return ToolCallInterceptor(db).call(body.domain,body.action,body.payload,body.agent_id,body.context_snapshot)
     except ValueError as e: raise HTTPException(400,str(e))
 @router.get("/events")

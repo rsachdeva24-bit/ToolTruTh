@@ -258,7 +258,7 @@
           return `<tr${used ? ' style="outline:2px solid #ef6c00;outline-offset:-2px"' : ""}><td>${escapeHtml(n.id)}</td><td>${used ? `<b>${escapeHtml(n.claim)}</b> <small>← used by ${escapeHtml(primary.name)}</small>` : escapeHtml(n.claim)}</td><td>${escapeHtml(n.source)}</td><td>${escapeHtml(n.confidence)}</td><td>${fresh} · ${age ?? "—"}s</td></tr>`;
         }).join("") || `<tr><td colspan="5">No evidence nodes recorded.</td></tr>`
       }</tbody></table></div></details>`;
-    // Certificates are built from stored prototype runs, which live reads don't create.
+    // Simulator and live checks both return a stored decision run.
     $("certificate-card").hidden = !run.run_id;
     $("generate-cert").disabled = false;
     $("download-cert").disabled = true;

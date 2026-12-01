@@ -2,6 +2,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -153,10 +154,16 @@ def simulate(body: SimulateRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/certificate")
-def certificate(body: CertificateRequest, db: Session = Depends(get_db)):
+def certificate(body: CertificateRequest, db: Session = Depends(get_db),
+                creds: HTTPAuthorizationCredentials | None = Depends(HTTPBearer(auto_error=False))):
     row = db.query(PrototypeRun).filter(PrototypeRun.run_id == body.run_id).first()
     if not row:
         raise HTTPException(404, "Prototype run not found")
+    if json.loads(row.summary_json or "{}").get("provider") in ("shopify", "beds24"):
+        from auth import current_admin
+        if creds is None:
+            raise HTTPException(401, "Admin login required for live certificates")
+        current_admin(creds, db)
     if row.certificate_json:
         return json.loads(row.certificate_json)
     cert = CertificateBuilder.build(row)
