@@ -39,10 +39,17 @@ def configured_ids():
     except ValueError:raise Beds24Error('Set valid BEDS24_PROPERTY_ID and BEDS24_ROOM_ID in backend/.env.') from None
 
 
+class RoomCapacityExceeded(Beds24Error):
+    pass
+
+
 def snapshot(client,stay):
     prop,room_id=configured_ids()
     if stay.room_id!=room_id:raise Beds24Error('This room is not the configured Beds24 room.')
     room=client.room(prop,room_id)
+    maximum = room.get('max_guests')
+    if type(maximum) is int and maximum > 0 and stay.adults > maximum:
+        raise RoomCapacityExceeded(f"Room capacity exceeded: requested {stay.adults} adults per room; Beds24 permits at most {maximum} guests per room.")
     days=client.calendar(room_id,stay.arrival,stay.departure-timedelta(days=1))
     offers=client.offers(room_id,stay.arrival,stay.departure,stay.adults)
     selected=next((o for o in offers if o['offer_id']==stay.offer_id),None)
@@ -84,6 +91,10 @@ class Beds24Handler:
         if action=='check_booking':
             room_claims.lock_room(self.db,stay.room_id)
         try:current=snapshot(self.client,stay)
+        except RoomCapacityExceeded as exc:
+            return self.finish(action,payload,agent_id,'block',str(exc),
+                entity=f"beds24:{stay.room_id}:{stay.arrival}:{stay.departure}:{stay.adults}:{stay.offer_id}",
+                checks=[{'name':'room_capacity','passed':False,'reason':str(exc)}])
         except Beds24Error as exc:return self.finish(action,payload,agent_id,'request_more_evidence',str(exc))
         entity=f"beds24:{current['room_id']}:{stay.arrival}:{stay.departure}:{stay.adults}:{stay.offer_id}"
         previous=None

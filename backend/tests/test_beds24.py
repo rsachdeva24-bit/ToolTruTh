@@ -215,3 +215,13 @@ def test_inventory_read_is_explicitly_not_booking_approval(beds,db):
 def test_ten_requested_rooms_can_pass_with_ten_available(beds,db):
     data=run(beds,db,payload=stay(quantity=10))
     assert data['decision']=='allow' and data['result']['booking_checked'] is True
+
+
+def test_guest_capacity_blocks_before_calendar_or_offer_lookup(beds, db):
+    beds['no_quote'] = True
+    out = run(beds, db, payload=stay(adults=4))
+    assert out['decision'] == 'block'
+    assert out['agent_feedback']['problem'] == 'room_capacity'
+    assert 'at most 2' in out['reason']
+    assert not any('/inventory/rooms/' in str(req.url) for req in beds['calls'])
+    assert out['result']['pending_claim'] is None
